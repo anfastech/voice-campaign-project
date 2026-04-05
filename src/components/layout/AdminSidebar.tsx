@@ -56,7 +56,7 @@ export function AdminSidebar() {
           return (
             <Link key={item.href} href={item.href} prefetch className={cn(
               'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-              active ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+              active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}>
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
@@ -75,7 +75,7 @@ export function AdminSidebar() {
           return (
             <Link key={item.href} href={item.href} prefetch className={cn(
               'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-              active ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+              active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}>
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>
@@ -94,7 +94,7 @@ export function AdminSidebar() {
           return (
             <Link key={item.href} href={item.href} prefetch className={cn(
               'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-              active ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+              active ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}>
               <Icon className="w-4 h-4 shrink-0" />
               <span>{item.label}</span>

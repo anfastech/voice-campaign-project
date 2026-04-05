@@ -165,7 +165,7 @@ export default function WorkflowsPage() {
                       key={t.value}
                       onClick={() => setForm({ ...form, trigger: t.value })}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors border ${
-                        isActive ? t.className : 'bg-muted text-muted-foreground border-border hover:bg-accent'
+                        isActive ? t.className : 'bg-muted text-muted-foreground border-border hover:bg-secondary'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -188,7 +188,7 @@ export default function WorkflowsPage() {
                       key={a.value}
                       onClick={() => setForm({ ...form, actionType: a.value })}
                       className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors border ${
-                        isActive ? 'bg-primary/10 text-primary border-primary/30' : 'bg-muted text-muted-foreground border-border hover:bg-accent'
+                        isActive ? 'bg-primary/10 text-primary border-primary/30' : 'bg-muted text-muted-foreground border-border hover:bg-secondary'
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />

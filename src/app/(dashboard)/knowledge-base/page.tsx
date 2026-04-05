@@ -69,7 +69,7 @@ function SyncBadge({ doc, onRetry, retrying }: { doc: KBDoc; onRetry: () => void
               onClick={onRetry}
               disabled={retrying}
               title="Retry sync"
-              className="w-6 h-6 rounded-lg bg-muted border-border text-muted-foreground hover:bg-accent"
+              className="w-6 h-6 rounded-lg bg-muted border-border text-muted-foreground hover:bg-secondary"
             >
               {retrying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
             </Button>
@@ -100,7 +100,7 @@ function SyncBadge({ doc, onRetry, retrying }: { doc: KBDoc; onRetry: () => void
           onClick={onRetry}
           disabled={retrying}
           title="Retry sync"
-          className="w-6 h-6 rounded-lg bg-muted border-border text-muted-foreground hover:bg-accent"
+          className="w-6 h-6 rounded-lg bg-muted border-border text-muted-foreground hover:bg-secondary"
         >
           {retrying ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
         </Button>

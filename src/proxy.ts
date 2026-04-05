@@ -21,6 +21,7 @@ export default async function proxy(req: NextRequest) {
   const token = await getToken({
     req,
     secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'dev-secret-change-in-production',
+    secureCookie: true,
   })
 
   // Login page — redirect to dashboard if already authenticated

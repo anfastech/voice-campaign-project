@@ -23,13 +23,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (user?.password) {
             const valid = await bcrypt.compare(password, user.password)
             if (valid) {
-              console.log('[AUTH] admin login success:', email)
-              return {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                role: 'admin',
-              }
+              return { id: user.id, name: user.name, email: user.email, role: 'admin' }
             }
           }
 
@@ -38,21 +32,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (client && client.isActive && client.passwordHash) {
             const valid = await bcrypt.compare(password, client.passwordHash)
             if (valid) {
-              console.log('[AUTH] client login success:', email)
-              return {
-                id: client.id,
-                name: client.name,
-                email: client.email,
-                role: 'client',
-                adminUserId: client.userId,
-              }
+              return { id: client.id, name: client.name, email: client.email, role: 'client', adminUserId: client.userId }
             }
           }
 
-          console.log('[AUTH] login failed — no match:', email)
           return null
         } catch (err) {
-          console.error('[AUTH] authorize ERROR:', err)
+          console.error('Auth error:', err)
           return null
         }
       },
@@ -86,5 +72,5 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   session: { strategy: 'jwt' },
   secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'dev-secret-change-in-production',
   trustHost: true,
-  debug: true,
+  debug: false,
 })

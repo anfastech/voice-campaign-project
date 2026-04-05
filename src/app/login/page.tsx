@@ -15,52 +15,31 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [debugLog, setDebugLog] = useState<string[]>([])
-
-  function log(msg: string) {
-    setDebugLog((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`])
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError('')
-    setDebugLog([])
     setLoading(true)
 
     try {
-      log('Calling signIn("credentials")...')
-      const start = Date.now()
-
       const result = await signIn('credentials', {
         email,
         password,
         redirect: false,
       })
 
-      log(`Result (${Date.now() - start}ms): ${JSON.stringify(result)}`)
-
       if (!result || result.error) {
-        log(`Login failed: ${result?.error || 'unknown error'}`)
         setError('Invalid email or password')
         setLoading(false)
         return
       }
 
-      // Fetch session to determine role and redirect
-      log('Login successful — fetching session...')
       const sessionRes = await fetch('/api/auth/session')
       const session = await sessionRes.json()
-      log(`Session: ${JSON.stringify(session)}`)
-
       const role = session?.user?.role
-      const dest = role === 'client' ? '/client/dashboard' : '/analytics'
-      log(`Redirecting to ${dest}...`)
-      router.push(dest)
+      router.push(role === 'client' ? '/client/dashboard' : '/analytics')
       router.refresh()
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      log(`EXCEPTION: ${msg}`)
-      setError(`Login failed: ${msg}`)
+    } catch {
+      setError('Login failed. Please try again.')
       setLoading(false)
     }
   }
@@ -112,17 +91,6 @@ export default function LoginPage() {
             </form>
           </CardContent>
         </Card>
-
-        {debugLog.length > 0 && (
-          <Card className="shadow-none border">
-            <CardContent className="pt-4">
-              <p className="text-xs font-semibold text-muted-foreground mb-2">Debug Log</p>
-              <pre className="text-xs bg-muted p-3 rounded-lg overflow-auto max-h-80 whitespace-pre-wrap break-all">
-                {debugLog.join('\n')}
-              </pre>
-            </CardContent>
-          </Card>
-        )}
       </div>
     </div>
   )

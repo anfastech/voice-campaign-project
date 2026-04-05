@@ -6,76 +6,53 @@ import { prisma } from '@/lib/prisma'
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
-      id: 'admin-login',
-      name: 'Admin',
+      id: 'credentials',
+      name: 'Credentials',
       credentials: {
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
         try {
-          console.log('[AUTH] admin-login attempt:', credentials?.email)
-          if (!credentials?.email || !credentials?.password) {
-            console.log('[AUTH] admin-login: missing credentials')
-            return null
+          if (!credentials?.email || !credentials?.password) return null
+          const email = credentials.email as string
+          const password = credentials.password as string
+
+          // Try admin (User table) first
+          const user = await prisma.user.findUnique({ where: { email } })
+          if (user?.password) {
+            const valid = await bcrypt.compare(password, user.password)
+            if (valid) {
+              console.log('[AUTH] admin login success:', email)
+              return {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+                role: 'admin',
+              }
+            }
           }
 
-          const user = await prisma.user.findUnique({
-            where: { email: credentials.email as string },
-          })
-          console.log('[AUTH] admin-login: user found?', !!user, user?.email)
-          if (!user?.password) return null
-
-          const valid = await bcrypt.compare(credentials.password as string, user.password)
-          console.log('[AUTH] admin-login: password valid?', valid)
-          if (!valid) return null
-
-          return {
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: 'admin' as const,
+          // Then try client (Client table)
+          const client = await prisma.client.findUnique({ where: { email } })
+          if (client && client.isActive && client.passwordHash) {
+            const valid = await bcrypt.compare(password, client.passwordHash)
+            if (valid) {
+              console.log('[AUTH] client login success:', email)
+              return {
+                id: client.id,
+                name: client.name,
+                email: client.email,
+                role: 'client',
+                adminUserId: client.userId,
+              }
+            }
           }
-        } catch (err) {
-          console.error('[AUTH] admin-login ERROR:', err)
+
+          console.log('[AUTH] login failed — no match:', email)
           return null
-        }
-      },
-    }),
-    Credentials({
-      id: 'client-login',
-      name: 'Client',
-      credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' },
-      },
-      async authorize(credentials) {
-        try {
-          console.log('[AUTH] client-login attempt:', credentials?.email)
-          if (!credentials?.email || !credentials?.password) {
-            console.log('[AUTH] client-login: missing credentials')
-            return null
-          }
-
-          const client = await prisma.client.findUnique({
-            where: { email: credentials.email as string },
-          })
-          console.log('[AUTH] client-login: client found?', !!client)
-          if (!client || !client.isActive) return null
-
-          const valid = await bcrypt.compare(credentials.password as string, client.passwordHash)
-          console.log('[AUTH] client-login: password valid?', valid)
-          if (!valid) return null
-
-          return {
-            id: client.id,
-            name: client.name,
-            email: client.email,
-            role: 'client' as const,
-            adminUserId: client.userId,
-          }
         } catch (err) {
-          console.error('[AUTH] client-login ERROR:', err)
+          console.error('[AUTH] authorize ERROR:', err)
           return null
         }
       },
@@ -104,7 +81,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     },
   },
   pages: {
-    signIn: '/login', // Client login — admin uses /admin
+    signIn: '/login',
   },
   session: { strategy: 'jwt' },
   secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'dev-secret-change-in-production',

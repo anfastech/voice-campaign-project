@@ -16,7 +16,6 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [debugLog, setDebugLog] = useState<string[]>([])
-  const [showDebug, setShowDebug] = useState(false)
 
   function log(msg: string) {
     setDebugLog((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`])
@@ -27,63 +26,43 @@ export default function LoginPage() {
     setError('')
     setDebugLog([])
     setLoading(true)
-    setShowDebug(true)
 
     try {
-      // Step 1: Direct DB test
-      log('Testing DB connection and credentials...')
-      const testRes = await fetch('/api/debug/auth-test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      })
-      const testData = await testRes.json()
-      for (const step of testData.steps || []) {
-        log(`${step.step}: ${step.status}${step.ms ? ` (${step.ms}ms)` : ''}${step.detail ? ` — ${JSON.stringify(step.detail)}` : ''}`)
-      }
+      log('Calling signIn("credentials")...')
+      const start = Date.now()
 
-      // Step 2: Try admin login via NextAuth
-      log('Calling signIn("admin-login")...')
-      const adminStart = Date.now()
-      const adminResult = await signIn('admin-login', {
+      const result = await signIn('credentials', {
         email,
         password,
         redirect: false,
       })
-      log(`admin-login result (${Date.now() - adminStart}ms): ${JSON.stringify(adminResult)}`)
 
-      if (adminResult && !adminResult.error) {
-        log('Admin login SUCCESS — redirecting to /analytics')
-        router.push('/analytics')
-        router.refresh()
+      log(`Result (${Date.now() - start}ms): ${JSON.stringify(result)}`)
+
+      if (!result || result.error) {
+        log(`Login failed: ${result?.error || 'unknown error'}`)
+        setError('Invalid email or password')
+        setLoading(false)
         return
       }
 
-      // Step 3: Try client login via NextAuth
-      log('Calling signIn("client-login")...')
-      const clientStart = Date.now()
-      const clientResult = await signIn('client-login', {
-        email,
-        password,
-        redirect: false,
-      })
-      log(`client-login result (${Date.now() - clientStart}ms): ${JSON.stringify(clientResult)}`)
+      // Fetch session to determine role and redirect
+      log('Login successful — fetching session...')
+      const sessionRes = await fetch('/api/auth/session')
+      const session = await sessionRes.json()
+      log(`Session: ${JSON.stringify(session)}`)
 
-      if (clientResult && !clientResult.error) {
-        log('Client login SUCCESS — redirecting to /client/dashboard')
-        router.push('/client/dashboard')
-        router.refresh()
-        return
-      }
-
-      log('Both logins failed')
-      setError('Invalid email or password')
+      const role = session?.user?.role
+      const dest = role === 'client' ? '/client/dashboard' : '/analytics'
+      log(`Redirecting to ${dest}...`)
+      router.push(dest)
+      router.refresh()
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       log(`EXCEPTION: ${msg}`)
       setError(`Login failed: ${msg}`)
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return (
@@ -134,7 +113,7 @@ export default function LoginPage() {
           </CardContent>
         </Card>
 
-        {showDebug && debugLog.length > 0 && (
+        {debugLog.length > 0 && (
           <Card className="shadow-none border">
             <CardContent className="pt-4">
               <p className="text-xs font-semibold text-muted-foreground mb-2">Debug Log</p>

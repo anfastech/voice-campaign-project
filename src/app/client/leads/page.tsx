@@ -49,7 +49,7 @@ export default function ClientLeadsPage() {
           <Button
             key={s}
             onClick={() => setStatusFilter(s)}
-            variant={statusFilter === s ? 'default' : 'ghost'}
+            variant={statusFilter === s ? 'secondary' : 'ghost'}
             size="sm"
             className="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap"
           >

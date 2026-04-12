@@ -146,7 +146,7 @@ export default function ContactsPage() {
         <div className="flex items-center gap-1 p-1 rounded-xl bg-muted border border-border">
           {(['all', 'active', 'dnc'] as const).map((f) => (
             <Button key={f} onClick={() => setDncFilter(f)}
-              variant={dncFilter === f ? 'default' : 'ghost'}
+              variant={dncFilter === f ? 'secondary' : 'ghost'}
               size="sm"
               className="px-3 py-1.5 rounded-lg text-xs font-medium">
               {f === 'all' ? 'All' : f === 'active' ? 'Active' : 'Do Not Call'}

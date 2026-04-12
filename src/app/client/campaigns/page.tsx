@@ -270,7 +270,7 @@ function CreateCampaignDialog() {
               <div className="flex gap-1">
                 <Button
                   type="button"
-                  variant={contactMode === 'group' ? 'default' : 'ghost'}
+                  variant={contactMode === 'group' ? 'secondary' : 'ghost'}
                   size="sm"
                   className="text-xs h-6 px-2"
                   onClick={() => setContactMode('group')}
@@ -280,7 +280,7 @@ function CreateCampaignDialog() {
                 </Button>
                 <Button
                   type="button"
-                  variant={contactMode === 'individual' ? 'default' : 'ghost'}
+                  variant={contactMode === 'individual' ? 'secondary' : 'ghost'}
                   size="sm"
                   className="text-xs h-6 px-2"
                   onClick={() => setContactMode('individual')}
@@ -427,7 +427,7 @@ function CreateCampaignDialog() {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant={scheduleMode === 'immediate' ? 'default' : 'outline'}
+                variant={scheduleMode === 'immediate' ? 'secondary' : 'outline'}
                 size="sm"
                 className="text-xs"
                 onClick={() => setScheduleMode('immediate')}
@@ -437,7 +437,7 @@ function CreateCampaignDialog() {
               </Button>
               <Button
                 type="button"
-                variant={scheduleMode === 'scheduled' ? 'default' : 'outline'}
+                variant={scheduleMode === 'scheduled' ? 'secondary' : 'outline'}
                 size="sm"
                 className="text-xs"
                 onClick={() => {
@@ -454,7 +454,7 @@ function CreateCampaignDialog() {
               </Button>
               <Button
                 type="button"
-                variant={scheduleMode === 'draft' ? 'default' : 'outline'}
+                variant={scheduleMode === 'draft' ? 'secondary' : 'outline'}
                 size="sm"
                 className="text-xs"
                 onClick={() => setScheduleMode('draft')}
@@ -698,7 +698,7 @@ export default function ClientCampaignsPage() {
           <Button
             key={s}
             onClick={() => setStatusFilter(s)}
-            variant={statusFilter === s ? 'default' : 'ghost'}
+            variant={statusFilter === s ? 'secondary' : 'ghost'}
             size="sm"
             className="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap"
           >

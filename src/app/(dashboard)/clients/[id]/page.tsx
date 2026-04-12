@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { DashboardConfigEditor } from '@/components/clients/DashboardConfigEditor'
 import { ClientBrandingEditor } from '@/components/clients/ClientBrandingEditor'
-import { formatDate, formatDuration, formatCurrency } from '@/lib/utils'
+import { cn, formatDate, formatDuration, formatCurrency } from '@/lib/utils'
 
 type Tab = 'overview' | 'conversations' | 'campaigns' | 'leads'
 
@@ -200,17 +200,21 @@ export default function ClientDetailPage() {
       <div className="flex items-center gap-1 p-1 rounded-xl bg-muted border border-border">
         {TABS.map((tab) => {
           const Icon = tab.icon
+          const active = activeTab === tab.key
           return (
-            <Button
+            <button
               key={tab.key}
-              variant={activeTab === tab.key ? 'default' : 'ghost'}
-              size="sm"
               onClick={() => setActiveTab(tab.key)}
-              className="gap-1.5 text-xs"
+              className={cn(
+                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
+                active
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
               <Icon className="w-3.5 h-3.5" />
               {tab.label}
-            </Button>
+            </button>
           )
         })}
       </div>

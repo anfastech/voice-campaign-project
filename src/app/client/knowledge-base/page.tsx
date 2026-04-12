@@ -83,10 +83,10 @@ export default function ClientKnowledgeBasePage() {
         <Card className="shadow-none">
           <CardContent className="p-4 space-y-3">
             <div className="flex gap-2">
-              <Button size="sm" variant={docType === 'TEXT' ? 'default' : 'outline'} className="text-xs" onClick={() => setDocType('TEXT')}>
+              <Button size="sm" variant={docType === 'TEXT' ? 'secondary' : 'outline'} className="text-xs" onClick={() => setDocType('TEXT')}>
                 <FileText className="w-3 h-3 mr-1" /> Text
               </Button>
-              <Button size="sm" variant={docType === 'URL' ? 'default' : 'outline'} className="text-xs" onClick={() => setDocType('URL')}>
+              <Button size="sm" variant={docType === 'URL' ? 'secondary' : 'outline'} className="text-xs" onClick={() => setDocType('URL')}>
                 <Globe className="w-3 h-3 mr-1" /> URL
               </Button>
             </div>

@@ -187,7 +187,7 @@ export default function ClientDashboard() {
             <Button
               key={p.value}
               size="sm"
-              variant={datePreset === p.value ? 'default' : 'outline'}
+              variant={datePreset === p.value ? 'secondary' : 'outline'}
               onClick={() => setDatePreset(p.value)}
               className="text-xs"
             >

@@ -190,7 +190,7 @@ export default function AnalyticsPage() {
           {DATE_PRESETS.map((p) => (
             <Button
               key={p.value}
-              variant={datePreset === p.value ? 'default' : 'ghost'}
+              variant={datePreset === p.value ? 'secondary' : 'ghost'}
               size="sm"
               className="text-xs"
               onClick={() => setDatePreset(p.value)}

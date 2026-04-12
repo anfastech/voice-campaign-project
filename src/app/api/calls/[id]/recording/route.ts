@@ -10,18 +10,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     const call = await prisma.call.findUnique({
       where: { id },
-      select: { providerCallId: true, ultravoxCallId: true, recordingAvailable: true, recordingUrl: true },
+      select: { providerCallId: true, ultravoxCallId: true, recordingUrl: true },
     })
 
     if (!call || (!call.providerCallId && !call.ultravoxCallId)) {
       return new Response(JSON.stringify({ error: 'Call not found' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      })
-    }
-
-    if (!call.recordingAvailable) {
-      return new Response(JSON.stringify({ error: 'Recording not available for this call' }), {
         status: 404,
         headers: { 'Content-Type': 'application/json' },
       })
@@ -51,12 +44,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       })
     }
 
+    const contentType = audioResponse.headers.get('Content-Type') || 'audio/wav'
+    const ext = contentType.includes('wav') ? 'wav' : contentType.includes('mpeg') ? 'mp3' : 'wav'
     const headers = new Headers()
-    headers.set('Content-Type', audioResponse.headers.get('Content-Type') || 'audio/mpeg')
+    headers.set('Content-Type', contentType)
     const contentLength = audioResponse.headers.get('Content-Length')
     if (contentLength) headers.set('Content-Length', contentLength)
     headers.set('Accept-Ranges', 'bytes')
-    headers.set('Content-Disposition', `attachment; filename="recording-${id}.mp3"`)
+    headers.set('Content-Disposition', `inline; filename="recording-${id}.${ext}"`)
 
     return new Response(audioResponse.body, { headers })
   } catch (error) {

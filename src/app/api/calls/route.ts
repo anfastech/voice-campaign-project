@@ -23,11 +23,11 @@ export async function GET(req: NextRequest) {
       limit: parseInt(searchParams.get('limit') || '50'),
     })
 
-    // Sync non-terminal calls and backfill missing transcripts from Ultravox
+    // Sync non-terminal calls and backfill missing transcripts/recordings from Ultravox
     const calls = result.calls || []
     const callsToSync = calls.filter(
       (c: any) => c.providerCallId && (
-        ['INITIATED', 'IN_PROGRESS'].includes(c.status) || !c.transcript
+        ['INITIATED', 'IN_PROGRESS'].includes(c.status) || !c.transcript || !c.recordingAvailable || !c.duration
       )
     )
 

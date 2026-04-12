@@ -1,11 +1,13 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef, useCallback } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ConversationList } from './ConversationList'
 import type { Conversation } from './ConversationList'
 import { ChatTranscript, parseTranscript } from './ChatTranscript'
+import type { Message } from './ChatTranscript'
 import { AudioPlayer } from './AudioPlayer'
+import type { AudioPlayerHandle } from './AudioPlayer'
 import { ConversationSidebar } from './ConversationSidebar'
 import { Button } from '@/components/ui/button'
 import { Download } from 'lucide-react'
@@ -17,6 +19,10 @@ interface ConversationPanelProps {
 export function ConversationPanel({ apiBasePath }: ConversationPanelProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [filters, setFilters] = useState({ status: 'ALL', period: '7d' })
+  const audioRef = useRef<AudioPlayerHandle>(null)
+
+  const isClient = apiBasePath.includes('/client/')
+  const messagesBasePath = isClient ? '/api/client' : '/api'
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ['conversations', filters, apiBasePath],
@@ -53,7 +59,30 @@ export function ConversationPanel({ apiBasePath }: ConversationPanelProps) {
   }, [data])
 
   const selected = conversations.find((c) => c.id === selectedId) || null
-  const messages = selected ? parseTranscript(selected.transcript) : []
+
+  // Fetch structured messages with timestamps from Ultravox
+  const { data: messagesData } = useQuery({
+    queryKey: ['call-messages', selectedId],
+    queryFn: async () => {
+      const res = await fetch(`${messagesBasePath}/calls/${selectedId}/messages`)
+      if (!res.ok) return null
+      return res.json()
+    },
+    enabled: !!selectedId,
+    staleTime: 60000,
+  })
+
+  // Use structured messages if available, fall back to parsed transcript
+  const messages: Message[] = useMemo(() => {
+    if (messagesData?.messages?.length) return messagesData.messages
+    return selected ? parseTranscript(selected.transcript) : []
+  }, [messagesData, selected])
+
+  const handleSeek = useCallback((time: number) => {
+    audioRef.current?.seekTo(time)
+  }, [])
+
+  const hasRecording = selected && (selected.recordingAvailable || selected.status === 'COMPLETED')
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)] -m-6">
@@ -87,11 +116,13 @@ export function ConversationPanel({ apiBasePath }: ConversationPanelProps) {
           contactName={selected?.contactName || null}
           agentName={selected?.agentName || 'Agent'}
           isEmpty={!selected}
+          onSeek={hasRecording ? handleSeek : undefined}
         />
 
-        {selected?.recordingAvailable && (
+        {hasRecording && (
           <AudioPlayer
-            src={`/api/calls/${selected.id}/recording`}
+            ref={audioRef}
+            src={`${messagesBasePath}/calls/${selected.id}/recording`}
             duration={selected.duration}
           />
         )}

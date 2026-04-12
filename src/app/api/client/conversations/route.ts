@@ -32,10 +32,10 @@ export async function GET(req: NextRequest) {
     prisma.call.count({ where }),
   ])
 
-  // Sync non-terminal calls and backfill missing transcripts from Ultravox
+  // Sync non-terminal calls and backfill missing transcripts/recordings from Ultravox
   const callsToSync = calls.filter(
     (c) => c.providerCallId && (
-      ['INITIATED', 'IN_PROGRESS'].includes(c.status) || !c.transcript
+      ['INITIATED', 'IN_PROGRESS'].includes(c.status) || !c.transcript || !c.recordingAvailable || !c.duration
     )
   )
 

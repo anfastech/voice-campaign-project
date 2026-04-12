@@ -2,6 +2,40 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-04-13] Waveform Audio Player, Per-Message Playback, Recording Fixes
+
+### Added
+- Waveform audio player using wavesurfer.js with real audio visualization, seek, and mute controls
+- Per-message timestamps fetched from Ultravox `/calls/{id}/messages` endpoint
+- Seek-to-play buttons on each message bubble to jump to that moment in the recording
+- Client-scoped recording route (`/api/client/calls/[id]/recording`) to fix 403 for client users
+- Client-scoped messages route (`/api/client/calls/[id]/messages`) for structured transcript with timestamps
+- Duplicate agent recovery via `getAgentByName()` lookup when Ultravox returns "already exists"
+- Client campaign sync endpoint (`/api/client/campaigns/[id]/sync`)
+- Polling-based call status sync (10s interval) for running campaigns on client page
+
+### Fixed
+- Recording proxy returns correct Content-Type (`audio/wav`) and uses `inline` disposition
+- Removed `recordingAvailable` gate on recording endpoint; always tries Ultravox
+- Call sync filter now backfills missing `recordingAvailable` and `duration`, not just missing transcript
+- Transcript parsing handles Ultravox `MESSAGE_ROLE_AGENT`/`MESSAGE_ROLE_USER` format
+- Internal `(New Call)` system messages filtered from transcript display
+- Ultravox `selectedTools` uses `{ toolName: 'hangUp' }` (was `builtInTool`)
+- Agent first message uses `firstSpeakerSettings` (was `firstSpeaker`)
+- All call templates include `recordingEnabled: true` and `languageHint: 'en'`
+- Inline calls include `hangUp` tool in `selectedTools`
+- Recording detection via HEAD on `/calls/{id}/recording` (Ultravox `getCall` returns `recording: None`)
+- Transcript fetched from `/calls/{id}/messages` (Ultravox `getCall` returns empty transcript)
+
+### Changed
+- Twilio integration simplified to Option A: admin registers once, clients get assigned phone numbers
+- `VoiceCallConfig` no longer carries `twilioAccountSid`/`twilioAuthToken`, only `twilioPhoneNumber`
+- Campaign service reads phone number from `ClientIntegration.phoneNumber`
+- Production DB migrated: baselined 6 migrations, applied `ultravox_replace_elevenlabs`
+- Fixed invalid ElevenLabs voice names in production (e.g. `rachel` to `Mark`)
+
+---
+
 ## [2026-04-12] Fix: Campaign calls use per-client Twilio credentials
 
 ### Fixed

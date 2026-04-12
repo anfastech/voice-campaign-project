@@ -13,10 +13,22 @@ export async function GET() {
       select: { webhookUrl: true, webhookSecret: true },
     })
 
+    // Check Ultravox Twilio telephony config
+    let twilioConfig: { accountSid?: string; connected: boolean } = { connected: false }
+    try {
+      const uvRes = await fetch(`${process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'}/telephony_configs/twilio`, {
+        headers: { 'X-API-Key': process.env.ULTRAVOX_API_KEY || '' },
+      })
+      if (uvRes.ok) {
+        const data = await uvRes.json()
+        twilioConfig = { accountSid: data.accountSid, connected: true }
+      }
+    } catch { /* Ultravox unreachable */ }
+
     const integrations = {
       voiceEngine: { connected: Boolean(process.env.ULTRAVOX_API_KEY) },
       aiModel: { connected: Boolean(process.env.ANTHROPIC_API_KEY) },
-      telephony: { connected: Boolean(process.env.TWILIO_ACCOUNT_SID) },
+      telephony: twilioConfig,
     }
 
     return NextResponse.json({

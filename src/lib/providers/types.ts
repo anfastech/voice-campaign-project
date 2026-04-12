@@ -24,6 +24,10 @@ export interface VoiceCallConfig {
   fromNumber?: string // caller ID (if supported)
   providerAgentId?: string // reuse a persistent provider-side agent
   metadata?: Record<string, string>
+  // Per-client Twilio credentials (looked up from ClientIntegration)
+  twilioAccountSid?: string
+  twilioAuthToken?: string
+  twilioPhoneNumber?: string
 }
 
 export interface VoiceCallResult {

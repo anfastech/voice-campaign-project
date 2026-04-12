@@ -139,7 +139,18 @@ export async function startNextBatch(campaignId: string): Promise<{
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
     include: {
-      agent: true,
+      agent: {
+        include: {
+          clientAgents: {
+            include: {
+              client: {
+                include: { integration: true },
+              },
+            },
+            take: 1,
+          },
+        },
+      },
       contacts: {
         where: {
           status: 'PENDING',
@@ -158,6 +169,21 @@ export async function startNextBatch(campaignId: string): Promise<{
   const batchSize = Math.min(campaign.callsPerMinute || 5, campaign.contacts.length)
   const batch = campaign.contacts.slice(0, batchSize)
 
+  // Look up per-client Twilio credentials via Agent -> ClientAgent -> Client -> ClientIntegration
+  const clientIntegration = agent.clientAgents?.[0]?.client?.integration as
+    | { accountSid?: string | null; authToken?: string | null; phoneNumber?: string | null; isConnected?: boolean }
+    | null
+    | undefined
+
+  const twilioCredentials: { twilioAccountSid?: string; twilioAuthToken?: string; twilioPhoneNumber?: string } = {}
+  if (clientIntegration?.isConnected && clientIntegration.accountSid && clientIntegration.authToken) {
+    twilioCredentials.twilioAccountSid = clientIntegration.accountSid
+    twilioCredentials.twilioAuthToken = clientIntegration.authToken
+    if (clientIntegration.phoneNumber) {
+      twilioCredentials.twilioPhoneNumber = clientIntegration.phoneNumber
+    }
+  }
+
   const results = await Promise.allSettled(
     batch.map(async (cc) => {
       try {
@@ -168,6 +194,7 @@ export async function startNextBatch(campaignId: string): Promise<{
           maxDuration: agent.maxDuration,
           phoneNumber: cc.contact.phoneNumber,
           providerAgentId: agent.ultravoxAgentId || undefined,
+          ...twilioCredentials,
           metadata: {
             name: cc.contact.name || cc.contact.phoneNumber,
             campaignId: campaign.id,

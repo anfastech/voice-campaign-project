@@ -149,9 +149,10 @@ export class UltravoxProvider implements VoiceProviderService {
       body.model = 'fixie-ai/ultravox-70B'
     }
 
-    const twilioSid = process.env.TWILIO_ACCOUNT_SID
-    const twilioToken = process.env.TWILIO_AUTH_TOKEN
-    const twilioFrom = process.env.TWILIO_PHONE_NUMBER
+    // Prefer per-client credentials passed via config, fall back to env vars
+    const twilioSid = config.twilioAccountSid || process.env.TWILIO_ACCOUNT_SID
+    const twilioToken = config.twilioAuthToken || process.env.TWILIO_AUTH_TOKEN
+    const twilioFrom = config.twilioPhoneNumber || process.env.TWILIO_PHONE_NUMBER
 
     if (twilioSid && twilioToken && twilioFrom && config.phoneNumber) {
       body.medium = {
@@ -165,7 +166,7 @@ export class UltravoxProvider implements VoiceProviderService {
     }
 
     if (config.phoneNumber && !body.medium) {
-      throw new Error('Twilio credentials (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER) are required for outbound phone calls')
+      throw new Error('Twilio credentials are required for outbound phone calls. Configure them in the client Phone Integration settings or set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_PHONE_NUMBER environment variables.')
     }
 
     const data = await ultravoxFetch('/calls', {

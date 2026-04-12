@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-04-12] Fix: Campaign calls use per-client Twilio credentials
+
+### Fixed
+- Campaign call execution now looks up Twilio credentials from the client's `ClientIntegration` record (via Agent -> ClientAgent -> Client -> ClientIntegration) instead of only checking environment variables
+- Campaigns no longer fail with "Twilio credentials required" when credentials are saved in the client's Phone Integration settings
+- `VoiceCallConfig` extended with optional `twilioAccountSid`, `twilioAuthToken`, `twilioPhoneNumber` fields
+- Ultravox provider `createCall()` prefers per-client credentials and falls back to `process.env.TWILIO_*` environment variables
+
+---
+
 ## [2026-04-12] Voice Provider Migration: Ultravox
 
 ### Changed

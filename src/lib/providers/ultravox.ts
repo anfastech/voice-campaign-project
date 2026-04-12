@@ -84,12 +84,17 @@ function buildSelectedTools(config: AgentConfig): unknown[] {
   return tools
 }
 
+/** Ultravox requires agent names to match ^[a-zA-Z0-9_-]{1,64}$ */
+function sanitizeAgentName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 64)
+}
+
 export class UltravoxProvider implements VoiceProviderService {
   readonly providerName = 'ULTRAVOX' as const
 
   async createAgent(config: AgentConfig): Promise<{ providerAgentId: string }> {
     const body: Record<string, unknown> = {
-      name: config.name,
+      name: sanitizeAgentName(config.name),
       systemPrompt: config.systemPrompt,
       voice: config.voice || 'Mark',
       languageHint: config.language || 'en',
@@ -115,7 +120,7 @@ export class UltravoxProvider implements VoiceProviderService {
   async updateAgent(providerAgentId: string, config: Partial<AgentConfig>): Promise<void> {
     const body: Record<string, unknown> = {}
 
-    if (config.name !== undefined) body.name = config.name
+    if (config.name !== undefined) body.name = sanitizeAgentName(config.name)
     if (config.systemPrompt !== undefined) body.systemPrompt = config.systemPrompt
     if (config.voice !== undefined) body.voice = config.voice
     if (config.language !== undefined) body.languageHint = config.language

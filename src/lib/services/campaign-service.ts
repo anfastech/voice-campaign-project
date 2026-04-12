@@ -147,7 +147,6 @@ export async function startNextBatch(campaignId: string): Promise<{
                 include: { integration: true },
               },
             },
-            take: 1,
           },
         },
       },
@@ -169,16 +168,19 @@ export async function startNextBatch(campaignId: string): Promise<{
   const batchSize = Math.min(campaign.callsPerMinute || 5, campaign.contacts.length)
   const batch = campaign.contacts.slice(0, batchSize)
 
-  // Look up per-client Twilio credentials via Agent -> ClientAgent -> Client -> ClientIntegration
-  const clientIntegration = agent.clientAgents?.[0]?.client?.integration as
-    | { accountSid?: string | null; authToken?: string | null; phoneNumber?: string | null; isConnected?: boolean }
-    | null
-    | undefined
+  // Look up per-client Twilio credentials via Agent -> ClientAgent -> Client -> ClientIntegration.
+  // The agent may be assigned to multiple clients, or none at all (admin-only agent).
+  // Find the first client that has a connected integration with valid credentials.
+  type IntegrationRow = { accountSid?: string | null; authToken?: string | null; phoneNumber?: string | null; isConnected?: boolean }
+  const clientAgents: Array<{ client?: { integration?: IntegrationRow | null } }> = agent.clientAgents ?? []
+  const clientIntegration = clientAgents
+    .map((ca) => ca.client?.integration)
+    .find((i): i is IntegrationRow => !!(i?.isConnected && i.accountSid && i.authToken))
 
   const twilioCredentials: { twilioAccountSid?: string; twilioAuthToken?: string; twilioPhoneNumber?: string } = {}
-  if (clientIntegration?.isConnected && clientIntegration.accountSid && clientIntegration.authToken) {
-    twilioCredentials.twilioAccountSid = clientIntegration.accountSid
-    twilioCredentials.twilioAuthToken = clientIntegration.authToken
+  if (clientIntegration) {
+    twilioCredentials.twilioAccountSid = clientIntegration.accountSid!
+    twilioCredentials.twilioAuthToken = clientIntegration.authToken!
     if (clientIntegration.phoneNumber) {
       twilioCredentials.twilioPhoneNumber = clientIntegration.phoneNumber
     }

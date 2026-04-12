@@ -144,9 +144,7 @@ export class UltravoxProvider implements VoiceProviderService {
   async createCall(config: VoiceCallConfig): Promise<VoiceCallResult> {
     const body: Record<string, unknown> = {}
 
-    if (config.providerAgentId) {
-      body.agentId = config.providerAgentId
-    } else {
+    if (!config.providerAgentId) {
       body.systemPrompt = config.systemPrompt
       body.voice = config.voice || 'Mark'
       body.temperature = config.temperature ?? 0.7
@@ -174,7 +172,12 @@ export class UltravoxProvider implements VoiceProviderService {
       throw new Error('Twilio credentials are required for outbound phone calls. Configure them in the client Phone Integration settings or set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_PHONE_NUMBER environment variables.')
     }
 
-    const data = await ultravoxFetch('/calls', {
+    // Deployed agents use /agents/{id}/calls, inline calls use /calls
+    const endpoint = config.providerAgentId
+      ? `/agents/${config.providerAgentId}/calls`
+      : '/calls'
+
+    const data = await ultravoxFetch(endpoint, {
       method: 'POST',
       body: JSON.stringify(body),
     })

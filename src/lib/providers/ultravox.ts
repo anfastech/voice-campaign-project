@@ -93,20 +93,25 @@ export class UltravoxProvider implements VoiceProviderService {
   readonly providerName = 'ULTRAVOX' as const
 
   async createAgent(config: AgentConfig): Promise<{ providerAgentId: string }> {
-    const body: Record<string, unknown> = {
-      name: sanitizeAgentName(config.name),
+    const duration = Math.max(config.maxDuration || 300, 120)
+    const callTemplate: Record<string, unknown> = {
       systemPrompt: config.systemPrompt,
       voice: config.voice || 'Mark',
       languageHint: config.language || 'en',
-      maxDuration: `${config.maxDuration || 300}s`,
+      maxDuration: `${duration}s`,
       initialOutputMedium: 'MESSAGE_MEDIUM_VOICE',
       selectedTools: buildSelectedTools(config),
-      callEndedWebhookUrl: getWebhookUrl(),
     }
 
     if (config.firstMessage) {
-      body.firstSpeaker = 'FIRST_SPEAKER_AGENT'
-      body.initialMessages = [{ role: 'MESSAGE_ROLE_AGENT', text: config.firstMessage }]
+      callTemplate.firstSpeaker = 'FIRST_SPEAKER_AGENT'
+      callTemplate.initialMessages = [{ role: 'MESSAGE_ROLE_AGENT', text: config.firstMessage }]
+    }
+
+    const body: Record<string, unknown> = {
+      name: sanitizeAgentName(config.name),
+      callTemplate,
+      callEndedWebhookUrl: getWebhookUrl(),
     }
 
     const data = await ultravoxFetch('/agents', {
@@ -119,16 +124,20 @@ export class UltravoxProvider implements VoiceProviderService {
 
   async updateAgent(providerAgentId: string, config: Partial<AgentConfig>): Promise<void> {
     const body: Record<string, unknown> = {}
+    const callTemplate: Record<string, unknown> = {}
 
     if (config.name !== undefined) body.name = sanitizeAgentName(config.name)
-    if (config.systemPrompt !== undefined) body.systemPrompt = config.systemPrompt
-    if (config.voice !== undefined) body.voice = config.voice
-    if (config.language !== undefined) body.languageHint = config.language
-    if (config.maxDuration !== undefined) body.maxDuration = `${config.maxDuration}s`
+    if (config.systemPrompt !== undefined) callTemplate.systemPrompt = config.systemPrompt
+    if (config.voice !== undefined) callTemplate.voice = config.voice
+    if (config.language !== undefined) callTemplate.languageHint = config.language
+    if (config.maxDuration !== undefined) callTemplate.maxDuration = `${Math.max(config.maxDuration, 120)}s`
 
-    // Rebuild tools if any tool-related field changed
     if (config.tools !== undefined || config.knowledge_base !== undefined) {
-      body.selectedTools = buildSelectedTools(config as AgentConfig)
+      callTemplate.selectedTools = buildSelectedTools(config as AgentConfig)
+    }
+
+    if (Object.keys(callTemplate).length > 0) {
+      body.callTemplate = callTemplate
     }
 
     await ultravoxFetch(`/agents/${providerAgentId}`, {
@@ -148,28 +157,31 @@ export class UltravoxProvider implements VoiceProviderService {
       body.systemPrompt = config.systemPrompt
       body.voice = config.voice || 'Mark'
       body.temperature = config.temperature ?? 0.7
-      body.maxDuration = `${config.maxDuration || 300}s`
+      body.maxDuration = `${Math.max(config.maxDuration || 300, 120)}s`
       body.model = 'fixie-ai/ultravox-70B'
     }
 
-    // Prefer per-client credentials passed via config, fall back to env vars
-    const twilioSid = config.twilioAccountSid || process.env.TWILIO_ACCOUNT_SID
-    const twilioToken = config.twilioAuthToken || process.env.TWILIO_AUTH_TOKEN
+    if (config.metadata) {
+      body.metadata = config.metadata
+    }
+
+    // Twilio credentials must be pre-configured at the Ultravox account level.
+    // The per-call medium only specifies to/from numbers.
     const twilioFrom = config.twilioPhoneNumber || process.env.TWILIO_PHONE_NUMBER
 
-    if (twilioSid && twilioToken && twilioFrom && config.phoneNumber) {
+    if (config.phoneNumber && twilioFrom) {
       body.medium = {
         twilio: {
-          phoneNumber: config.phoneNumber,
-          from: config.fromNumber || twilioFrom,
-          accountSid: twilioSid,
-          authToken: twilioToken,
+          outgoing: {
+            to: config.phoneNumber,
+            from: config.fromNumber || twilioFrom,
+          },
         },
       }
     }
 
     if (config.phoneNumber && !body.medium) {
-      throw new Error('Twilio credentials are required for outbound phone calls. Configure them in the client Phone Integration settings or set TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_PHONE_NUMBER environment variables.')
+      throw new Error('A Twilio phone number is required for outbound calls. Configure it in the client Phone Integration settings or set TWILIO_PHONE_NUMBER environment variable.')
     }
 
     // Deployed agents use /agents/{id}/calls, inline calls use /calls

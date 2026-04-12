@@ -17,7 +17,7 @@ type KBDoc = {
   content?: string | null
   url?: string | null
   fileName?: string | null
-  elevenLabsDocId?: string | null
+  ultravoxSourceId?: string | null
   folderName?: string | null
   syncStatus: string
   syncError?: string | null

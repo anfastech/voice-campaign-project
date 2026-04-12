@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         const doc = await addFileDocument(userId, name, buffer, file.name, folderName, agentId)
         return NextResponse.json({ document: doc }, { status: 201 })
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'ElevenLabs sync failed'
+        const message = err instanceof Error ? err.message : 'Provider sync failed'
         // The doc was saved to DB; return 207 so UI can show the record with FAILED status
         const { listDocuments: list } = await import('@/lib/services/knowledge-base-service')
         const docs = await list(userId, agentId)
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
         const doc = await addTextDocument(userId, name, content, folderName, agentId)
         return NextResponse.json({ document: doc }, { status: 201 })
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'ElevenLabs sync failed'
+        const message = err instanceof Error ? err.message : 'Provider sync failed'
         const docs = await listDocuments(userId, agentId)
         const doc = docs[0]
         return NextResponse.json({ document: doc, syncError: message }, { status: 207 })
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
         const doc = await addUrlDocument(userId, name, url, folderName, agentId)
         return NextResponse.json({ document: doc }, { status: 201 })
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'ElevenLabs sync failed'
+        const message = err instanceof Error ? err.message : 'Provider sync failed'
         const docs = await listDocuments(userId, agentId)
         const doc = docs[0]
         return NextResponse.json({ document: doc, syncError: message }, { status: 207 })

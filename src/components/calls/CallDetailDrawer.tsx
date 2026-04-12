@@ -20,7 +20,8 @@ interface Call {
   endedAt?: string | null
   answeredAt?: string | null
   recordingAvailable?: boolean
-  elevenLabsCallId?: string | null
+  providerCallId?: string | null
+  ultravoxCallId?: string | null
   errorMessage?: string | null
   metadata?: any
   contact?: { id?: string; name?: string | null; phoneNumber?: string; email?: string | null; tags?: string[] } | null
@@ -64,7 +65,7 @@ export function CallDetailDrawer({ call, onClose }: { call: Call | null; onClose
   if (!call) return null
 
   const cfg = statusConfig[call.status] || statusConfig.INITIATED
-  const hasRecording = call.recordingAvailable && call.elevenLabsCallId
+  const hasRecording = call.recordingAvailable && (call.providerCallId || call.ultravoxCallId)
   const tags: string[] = call.metadata?.tags || []
   const sentiment = call.metadata?.sentiment as string | undefined
   const sentimentCfg = sentiment ? sentimentConfig[sentiment as keyof typeof sentimentConfig] : null

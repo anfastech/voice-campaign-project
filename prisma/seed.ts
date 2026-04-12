@@ -105,8 +105,8 @@ async function main() {
       name: 'Creeto Welcome',
       description:
         "Greets inbound prospects, introduces Creeto's AI platform, and qualifies their interest",
-      provider: 'ELEVENLABS',
-      voice: 'rachel',
+      provider: 'ULTRAVOX',
+      voice: 'Mark',
       language: 'en',
       temperature: 0.7,
       maxDuration: 300,
@@ -127,45 +127,6 @@ Guidelines:
   })
 
   console.log(`Created agent: ${agent.name} (${agent.provider}, voice: ${agent.voice})`)
-
-  // Register agent with ElevenLabs
-  if (process.env.ELEVENLABS_API_KEY) {
-    try {
-      const res = await fetch('https://api.elevenlabs.io/v1/convai/agents', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'xi-api-key': process.env.ELEVENLABS_API_KEY,
-        },
-        body: JSON.stringify({
-          name: agent.name,
-          conversation_config: {
-            agent: {
-              prompt: { prompt: agent.systemPrompt },
-              first_message: agent.firstMessage,
-              language: agent.language,
-            },
-            tts: { voice_id: '21m00Tcm4TlvDq8ikWAM' }, // rachel
-            conversation: { max_duration_seconds: agent.maxDuration },
-          },
-        }),
-      })
-      const data = await res.json()
-      if (data.agent_id) {
-        await prisma.agent.update({
-          where: { id: agent.id },
-          data: { elevenLabsAgentId: data.agent_id },
-        })
-        console.log(`Synced to ElevenLabs: ${data.agent_id}`)
-      } else {
-        console.warn('ElevenLabs agent creation returned no agent_id:', data)
-      }
-    } catch (err) {
-      console.warn('Failed to sync agent to ElevenLabs (non-fatal):', err)
-    }
-  } else {
-    console.log('Skipping ElevenLabs sync (no ELEVENLABS_API_KEY)')
-  }
 
   console.log('\n✅ Seed complete!')
 }

@@ -62,14 +62,14 @@ model Agent {
   name                   String
   description            String?       @db.Text
   systemPrompt           String        @db.Text
-  provider               VoiceProvider @default(ELEVENLABS)
-  voice                  String        @default("rachel")
-  voiceId                String?       // Custom ElevenLabs voice ID
+  provider               VoiceProvider @default(ULTRAVOX)
+  voice                  String        @default("Mark")
+  voiceId                String?       // Custom voice ID
   language               String        @default("en")
   temperature            Float         @default(0.7)
   firstMessage           String?       @db.Text
   maxDuration            Int           @default(300)
-  // ElevenLabs ConvAI features
+  // Voice agent features
   evaluationCriteria     Json?         // Success evaluation rules
   dataCollection         Json?         // Structured data to collect
   interruptionSensitivity Float?       // 0-1 scale
@@ -77,6 +77,7 @@ model Agent {
   backchannel            Boolean       @default(false)
   // Provider-specific IDs (populated after agent is registered with each provider)
   ultravoxAgentId        String?
+  ultravoxCorpusId       String?
   livekitAgentName       String?
   elevenLabsAgentId      String?
   vapiAssistantId        String?
@@ -281,6 +282,8 @@ model KnowledgeBaseDocument {
   elevenLabsDocId    String?
   folderName         String?
   folderElevenLabsId String?
+  ultravoxCorpusId   String?
+  ultravoxSourceId   String?
   syncStatus         String    @default("PENDING")
   syncError          String?
   agentId            String?

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     prisma.call.count({ where }),
   ])
 
-  // Inline: fetch transcripts from ElevenLabs for calls missing them
+  // Inline: fetch transcripts from provider for calls missing them
   const callsToBackfill = calls.filter(
     (c) => !c.transcript && c.providerCallId && c.status !== 'INITIATED'
   )
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     await Promise.allSettled(
       callsToBackfill.slice(0, 5).map(async (call) => {
         try {
-          const provider = getProvider(call.agent?.provider || 'ELEVENLABS')
+          const provider = getProvider(call.agent?.provider || 'ULTRAVOX')
           if (!provider.getCall) return
 
           const details = await provider.getCall(call.providerCallId!)

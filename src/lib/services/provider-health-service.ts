@@ -34,33 +34,5 @@ export async function checkProviderHealth(): Promise<ProviderStatus[]> {
     results.push({ name: 'Ultravox', configured: false, latency: '\u2014', pct: 0 })
   }
 
-  // ElevenLabs
-  const elKey = process.env.ELEVENLABS_API_KEY
-  if (elKey) {
-    const ms = await ping('https://api.elevenlabs.io/v1/user', { 'xi-api-key': elKey })
-    results.push({
-      name: 'ElevenLabs',
-      configured: true,
-      latency: ms !== null ? `${ms}ms` : 'err',
-      pct: ms !== null ? Math.min(100, Math.max(0, 100 - Math.floor(ms / 10))) : 0,
-    })
-  } else {
-    results.push({ name: 'ElevenLabs', configured: false, latency: '\u2014', pct: 0 })
-  }
-
-  // VAPI
-  const vapiKey = process.env.VAPI_API_KEY
-  if (vapiKey) {
-    const ms = await ping('https://api.vapi.ai/call?limit=1', { Authorization: `Bearer ${vapiKey}` })
-    results.push({
-      name: 'VAPI',
-      configured: true,
-      latency: ms !== null ? `${ms}ms` : 'err',
-      pct: ms !== null ? Math.min(100, Math.max(0, 100 - Math.floor(ms / 10))) : 0,
-    })
-  } else {
-    results.push({ name: 'VAPI', configured: false, latency: '\u2014', pct: 0 })
-  }
-
   return results
 }

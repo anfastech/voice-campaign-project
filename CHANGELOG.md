@@ -2,6 +2,30 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-04-12] Voice Provider Migration: Ultravox
+
+### Changed
+- Replaced ElevenLabs with Ultravox as the sole voice provider
+- Agent creation now defaults to Ultravox provider with Mark voice
+- Knowledge base system migrated from ElevenLabs documents to Ultravox Corpora
+- Webhook handler rewritten with HMAC-SHA256 signature verification
+- Voice options updated to Ultravox voices (Mark, Emily, Luna, Aria, Tanya, James, Sofia)
+- Call recording route now proxies from Ultravox recording URLs
+
+### Added
+- WebRTC browser-based test calls for agents (no phone number required)
+- Ultravox agent lifecycle management (create, update, delete, sync)
+- Corpus-based knowledge base with text, URL, and file sources
+- Outbound call error when Twilio credentials are not configured
+
+### Removed
+- ElevenLabs provider, MCP bridge, and connection pool
+- ElevenLabs webhook endpoint
+- VAPI provider and related dead code
+- ElevenLabs MCP server from project MCP config
+
+---
+
 ## [2026-04-05] — Admin Platform Restructure, Workflow Engine & Settings Cleanup
 
 ### Changed

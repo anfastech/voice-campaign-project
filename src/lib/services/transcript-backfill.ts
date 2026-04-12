@@ -3,8 +3,8 @@ import { getProvider } from '@/lib/providers'
 
 /**
  * For calls that have a providerCallId but no transcript,
- * fetch the transcript from ElevenLabs and update the DB.
- * Runs in the background — does not block the response.
+ * fetch the transcript from the voice provider and update the DB.
+ * Runs in the background. Does not block the response.
  */
 export async function backfillTranscripts(callIds: string[]) {
   if (callIds.length === 0) return
@@ -17,12 +17,12 @@ export async function backfillTranscripts(callIds: string[]) {
       status: { not: 'INITIATED' },
     },
     include: { agent: { select: { provider: true } } },
-    take: 5, // Limit to avoid overloading ElevenLabs API
+    take: 5, // Limit to avoid overloading provider API
   })
 
   for (const call of calls) {
     try {
-      const provider = getProvider(call.agent?.provider || 'ELEVENLABS')
+      const provider = getProvider(call.agent?.provider || 'ULTRAVOX')
       if (!provider.getTranscript) continue
 
       const transcript = await provider.getTranscript(call.providerCallId!)

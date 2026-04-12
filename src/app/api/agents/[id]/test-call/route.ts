@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getProvider } from '@/lib/providers'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -8,14 +9,24 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const agent = await prisma.agent.findUnique({ where: { id } })
     if (!agent) return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
 
-    // ElevenLabs uses phone-based (PSTN) calling — no browser WebRTC test calls
-    return NextResponse.json(
-      {
-        provider: 'ELEVENLABS',
-        message: 'ElevenLabs agents use phone-based calling. Create a campaign with a contact to place a call.',
-      },
-      { status: 200 }
-    )
+    const provider = getProvider(agent.provider)
+
+    // Create a WebRTC call (no phone number = browser-based)
+    const result = await provider.createCall({
+      systemPrompt: agent.systemPrompt,
+      voice: agent.voice,
+      temperature: agent.temperature,
+      maxDuration: agent.maxDuration,
+      providerAgentId: agent.ultravoxAgentId || undefined,
+    })
+
+    return NextResponse.json({
+      provider: result.provider,
+      callId: result.providerCallId,
+      joinUrl: result.joinUrl,
+      clientSecret: result.clientSecret,
+      status: result.status,
+    })
   } catch (error) {
     console.error('Test call error:', error)
     return NextResponse.json({ error: 'Failed to create test call' }, { status: 500 })

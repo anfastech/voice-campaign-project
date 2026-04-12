@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma'
-import { elevenLabsMcpProvider as elevenLabsProvider } from '@/lib/providers/elevenlabs-mcp'
+import { ultravoxProvider } from '@/lib/providers/ultravox'
 
 export async function listDocuments(userId: string, agentId?: string) {
   return prisma.knowledgeBaseDocument.findMany({
@@ -8,33 +8,40 @@ export async function listDocuments(userId: string, agentId?: string) {
   })
 }
 
-async function getOrCreateFolder(userId: string, folderName: string): Promise<string> {
+async function getOrCreateCorpus(userId: string, agentId: string, corpusName: string): Promise<string> {
   const existing = await prisma.knowledgeBaseDocument.findFirst({
-    where: { userId, folderName, folderElevenLabsId: { not: null } },
-    select: { folderElevenLabsId: true },
+    where: { userId, agentId, ultravoxCorpusId: { not: null } },
+    select: { ultravoxCorpusId: true },
   })
-  if (existing?.folderElevenLabsId) return existing.folderElevenLabsId
-  return elevenLabsProvider.createKBFolder(folderName)
+  if (existing?.ultravoxCorpusId) return existing.ultravoxCorpusId
+  return ultravoxProvider.createCorpus(corpusName)
+}
+
+async function getOrCreateGlobalCorpus(userId: string, corpusName: string): Promise<string> {
+  const existing = await prisma.knowledgeBaseDocument.findFirst({
+    where: { userId, agentId: null, ultravoxCorpusId: { not: null }, folderName: corpusName },
+    select: { ultravoxCorpusId: true },
+  })
+  if (existing?.ultravoxCorpusId) return existing.ultravoxCorpusId
+  return ultravoxProvider.createCorpus(corpusName)
 }
 
 export async function addTextDocument(userId: string, name: string, content: string, folderName?: string, agentId?: string) {
   if (!name?.trim()) throw new Error('Name is required')
   if (!content?.trim()) throw new Error('Content is required')
 
-  let folderElevenLabsId: string | undefined
-  if (folderName?.trim()) {
-    folderElevenLabsId = await getOrCreateFolder(userId, folderName.trim())
-  }
-
   const doc = await prisma.knowledgeBaseDocument.create({
-    data: { userId, name, type: 'TEXT', content, syncStatus: 'PENDING', folderName: folderName?.trim() || null, folderElevenLabsId: folderElevenLabsId || null, agentId: agentId || null },
+    data: { userId, name, type: 'TEXT', content, syncStatus: 'PENDING', folderName: folderName?.trim() || null, agentId: agentId || null },
   })
 
   try {
-    const elevenLabsDocId = await elevenLabsProvider.uploadKBText(name, content, folderElevenLabsId)
+    const corpusId = agentId
+      ? await getOrCreateCorpus(userId, agentId, folderName?.trim() || name)
+      : await getOrCreateGlobalCorpus(userId, folderName?.trim() || name)
+    const ultravoxSourceId = await ultravoxProvider.addCorpusTextSource(corpusId, name, content)
     return prisma.knowledgeBaseDocument.update({
       where: { id: doc.id },
-      data: { elevenLabsDocId, syncStatus: 'SYNCED', syncError: null },
+      data: { ultravoxSourceId, ultravoxCorpusId: corpusId, syncStatus: 'SYNCED', syncError: null },
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -50,20 +57,18 @@ export async function addUrlDocument(userId: string, name: string, url: string, 
   if (!name?.trim()) throw new Error('Name is required')
   if (!url?.trim()) throw new Error('URL is required')
 
-  let folderElevenLabsId: string | undefined
-  if (folderName?.trim()) {
-    folderElevenLabsId = await getOrCreateFolder(userId, folderName.trim())
-  }
-
   const doc = await prisma.knowledgeBaseDocument.create({
-    data: { userId, name, type: 'URL', url, syncStatus: 'PENDING', folderName: folderName?.trim() || null, folderElevenLabsId: folderElevenLabsId || null, agentId: agentId || null },
+    data: { userId, name, type: 'URL', url, syncStatus: 'PENDING', folderName: folderName?.trim() || null, agentId: agentId || null },
   })
 
   try {
-    const elevenLabsDocId = await elevenLabsProvider.uploadKBUrl(name, url, folderElevenLabsId)
+    const corpusId = agentId
+      ? await getOrCreateCorpus(userId, agentId, folderName?.trim() || name)
+      : await getOrCreateGlobalCorpus(userId, folderName?.trim() || name)
+    const ultravoxSourceId = await ultravoxProvider.addCorpusUrlSource(corpusId, name, url)
     return prisma.knowledgeBaseDocument.update({
       where: { id: doc.id },
-      data: { elevenLabsDocId, syncStatus: 'SYNCED', syncError: null },
+      data: { ultravoxSourceId, ultravoxCorpusId: corpusId, syncStatus: 'SYNCED', syncError: null },
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -85,20 +90,18 @@ export async function addFileDocument(
 ) {
   if (!name?.trim()) throw new Error('Name is required')
 
-  let folderElevenLabsId: string | undefined
-  if (folderName?.trim()) {
-    folderElevenLabsId = await getOrCreateFolder(userId, folderName.trim())
-  }
-
   const doc = await prisma.knowledgeBaseDocument.create({
-    data: { userId, name, type: 'FILE', fileName, syncStatus: 'PENDING', folderName: folderName?.trim() || null, folderElevenLabsId: folderElevenLabsId || null, agentId: agentId || null },
+    data: { userId, name, type: 'FILE', fileName, syncStatus: 'PENDING', folderName: folderName?.trim() || null, agentId: agentId || null },
   })
 
   try {
-    const elevenLabsDocId = await elevenLabsProvider.uploadKBFile(name, fileBuffer, fileName, folderElevenLabsId)
+    const corpusId = agentId
+      ? await getOrCreateCorpus(userId, agentId, folderName?.trim() || name)
+      : await getOrCreateGlobalCorpus(userId, folderName?.trim() || name)
+    const ultravoxSourceId = await ultravoxProvider.addCorpusFileSource(corpusId, name, fileBuffer, fileName)
     return prisma.knowledgeBaseDocument.update({
       where: { id: doc.id },
-      data: { elevenLabsDocId, syncStatus: 'SYNCED', syncError: null },
+      data: { ultravoxSourceId, ultravoxCorpusId: corpusId, syncStatus: 'SYNCED', syncError: null },
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -120,21 +123,25 @@ export async function retrySyncDocument(userId: string, id: string) {
   })
 
   try {
-    let elevenLabsDocId: string
-    const parentFolderId = doc.folderElevenLabsId ?? undefined
+    const corpusId = doc.ultravoxCorpusId
+      ?? (doc.agentId
+        ? await getOrCreateCorpus(userId, doc.agentId, doc.folderName || doc.name)
+        : await getOrCreateGlobalCorpus(userId, doc.folderName || doc.name))
+
+    let ultravoxSourceId: string
     if (doc.type === 'TEXT') {
       if (!doc.content) throw new Error('Document has no content')
-      elevenLabsDocId = await elevenLabsProvider.uploadKBText(doc.name, doc.content, parentFolderId)
+      ultravoxSourceId = await ultravoxProvider.addCorpusTextSource(corpusId, doc.name, doc.content)
     } else if (doc.type === 'URL') {
       if (!doc.url) throw new Error('Document has no URL')
-      elevenLabsDocId = await elevenLabsProvider.uploadKBUrl(doc.name, doc.url, parentFolderId)
+      ultravoxSourceId = await ultravoxProvider.addCorpusUrlSource(corpusId, doc.name, doc.url)
     } else {
       throw new Error('File re-upload is not supported; please delete and re-add the document')
     }
 
     return prisma.knowledgeBaseDocument.update({
       where: { id },
-      data: { elevenLabsDocId, syncStatus: 'SYNCED', syncError: null },
+      data: { ultravoxSourceId, ultravoxCorpusId: corpusId, syncStatus: 'SYNCED', syncError: null },
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
@@ -152,11 +159,11 @@ export async function deleteDocument(userId: string, id: string) {
 
   if (!doc) throw new Error('Document not found')
 
-  if (doc.elevenLabsDocId) {
+  if (doc.ultravoxSourceId && doc.ultravoxCorpusId) {
     try {
-      await elevenLabsProvider.deleteKBDocument(doc.elevenLabsDocId)
+      await ultravoxProvider.deleteCorpusSource(doc.ultravoxCorpusId, doc.ultravoxSourceId)
     } catch (err) {
-      console.error('Failed to delete KB doc from ElevenLabs:', err)
+      console.error('Failed to delete KB source from Ultravox:', err)
     }
   }
 

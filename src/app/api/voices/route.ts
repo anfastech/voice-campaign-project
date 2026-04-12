@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server'
 
 export async function GET() {
   try {
-    const apiKey = process.env.ELEVENLABS_API_KEY
+    const apiKey = process.env.ULTRAVOX_API_KEY
     if (!apiKey) {
-      return NextResponse.json({ error: 'ElevenLabs API key not configured' }, { status: 500 })
+      return NextResponse.json({ error: 'Ultravox API key not configured' }, { status: 500 })
     }
 
-    const res = await fetch('https://api.elevenlabs.io/v1/voices', {
-      headers: { 'xi-api-key': apiKey },
+    const baseUrl = process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'
+    const res = await fetch(`${baseUrl}/voices`, {
+      headers: { 'X-API-Key': apiKey },
     })
 
     if (!res.ok) {
@@ -16,12 +17,12 @@ export async function GET() {
     }
 
     const data = await res.json()
-    const voices = (data.voices || []).map((v: any) => ({
-      voice_id: v.voice_id,
+    const voices = (data.results || []).map((v: any) => ({
+      voice_id: v.voiceId || v.name,
       name: v.name,
-      category: v.category,
-      labels: v.labels,
-      preview_url: v.preview_url,
+      category: v.description || 'default',
+      labels: {},
+      preview_url: v.previewUrl,
       description: v.description,
     }))
 

@@ -11,14 +11,14 @@ const KB_INSTRUCTION =
 
 const END_CALL_INSTRUCTION =
   `\n\n## Call Ending Rules
-You have an end_call tool. You MUST use it to end the call in these situations:
-- The user says goodbye, bye, thanks bye, ok bye, talk later, or any farewell — immediately say a brief goodbye and use end_call. Do NOT ask "is there anything else?" after a farewell.
-- The user says "hang up", "end the call", "disconnect", "stop calling", or similar — use end_call immediately.
-- The conversation objective has been achieved (lead qualified, information delivered, appointment booked, etc.) — wrap up briefly and use end_call.
-- The user is not interested, says "no thanks", "not interested", "remove me" — politely acknowledge and use end_call.
-- There is extended silence or the user is unresponsive after 2 attempts — say goodbye and use end_call.
-- The user asks you to stop or is getting frustrated — apologize briefly and use end_call.
-Never keep the call going after the user has indicated they want to end it. Be decisive about ending calls — a short, clean ending is better than lingering.`
+You have a hangUp tool. You MUST use it to end the call in these situations:
+- The user says goodbye, bye, thanks bye, ok bye, talk later, or any farewell. Immediately say a brief goodbye and use hangUp. Do NOT ask "is there anything else?" after a farewell.
+- The user says "hang up", "end the call", "disconnect", "stop calling", or similar. Use hangUp immediately.
+- The conversation objective has been achieved (lead qualified, information delivered, appointment booked, etc.). Wrap up briefly and use hangUp.
+- The user is not interested, says "no thanks", "not interested", "remove me". Politely acknowledge and use hangUp.
+- There is extended silence or the user is unresponsive after 2 attempts. Say goodbye and use hangUp.
+- The user asks you to stop or is getting frustrated. Apologize briefly and use hangUp.
+Never keep the call going after the user has indicated they want to end it. Be decisive about ending calls.`
 
 function withKbInstruction(systemPrompt: string): string {
   if (systemPrompt.toLowerCase().includes('knowledge base')) return systemPrompt
@@ -26,7 +26,7 @@ function withKbInstruction(systemPrompt: string): string {
 }
 
 function withEndCallInstruction(systemPrompt: string): string {
-  if (systemPrompt.toLowerCase().includes('end_call')) return systemPrompt
+  if (systemPrompt.toLowerCase().includes('hangup') || systemPrompt.toLowerCase().includes('hang up')) return systemPrompt
   return systemPrompt + END_CALL_INSTRUCTION
 }
 
@@ -66,23 +66,20 @@ export async function createAgent(userId: string, data: {
   })
 
   // Build knowledge_base config if enabled
-  let kbDocs: Array<{ type: 'id'; id: string }> = []
-  if (agent.useKnowledgeBase) {
-    const docs = await prisma.knowledgeBaseDocument.findMany({
-      where: { userId: agent.userId, agentId: agent.id, elevenLabsDocId: { not: null } },
-      select: { elevenLabsDocId: true },
-    })
-    kbDocs = docs
-      .filter((d) => d.elevenLabsDocId != null)
-      .map((d) => ({ type: 'id' as const, id: d.elevenLabsDocId! }))
-  }
+  const kbCorpusIds = agent.useKnowledgeBase
+    ? (await prisma.knowledgeBaseDocument.findMany({
+        where: { userId: agent.userId, agentId: agent.id, syncStatus: 'SYNCED', ultravoxCorpusId: { not: null } },
+        select: { ultravoxCorpusId: true },
+        distinct: ['ultravoxCorpusId'],
+      })).map(d => d.ultravoxCorpusId!).filter(Boolean)
+    : []
 
-  // Sync to ElevenLabs
+  // Sync to provider
   try {
     const provider = getProvider(agent.provider)
     if (provider.createAgent) {
       let effectivePrompt = withEndCallInstruction(agent.systemPrompt)
-      if (agent.useKnowledgeBase && kbDocs.length > 0) {
+      if (agent.useKnowledgeBase && kbCorpusIds.length > 0) {
         effectivePrompt = withKbInstruction(effectivePrompt)
       }
       const { providerAgentId } = await provider.createAgent({
@@ -92,13 +89,13 @@ export async function createAgent(userId: string, data: {
         voice: agent.voice,
         language: agent.language,
         maxDuration: agent.maxDuration,
-        knowledge_base: kbDocs.length > 0 ? kbDocs : undefined,
+        knowledge_base: kbCorpusIds.length > 0 ? kbCorpusIds.map(id => ({ type: 'id' as const, id })) : undefined,
       })
       await prisma.agent.update({
         where: { id: agent.id },
-        data: { elevenLabsAgentId: providerAgentId },
+        data: { ultravoxAgentId: providerAgentId },
       })
-      return { ...agent, elevenLabsAgentId: providerAgentId }
+      return { ...agent, ultravoxAgentId: providerAgentId }
     }
   } catch (err) {
     console.error('Failed to sync agent to provider:', err)
@@ -130,7 +127,7 @@ export async function getAgent(id: string) {
   return agent
 }
 
-// Fields that map to ElevenLabs agent config
+// Fields that map to provider agent config
 const SYNC_FIELDS = ['name', 'systemPrompt', 'firstMessage', 'voice', 'language', 'maxDuration'] as const
 
 export async function updateAgent(id: string, data: Record<string, unknown>) {
@@ -140,8 +137,8 @@ export async function updateAgent(id: string, data: Record<string, unknown>) {
     data,
   })
 
-  // Sync changed fields to ElevenLabs if agent is already registered
-  if (existing?.elevenLabsAgentId) {
+  // Sync changed fields to provider if agent is already registered
+  if (existing?.ultravoxAgentId) {
     const changedConfig: Partial<AgentConfig> = {}
     for (const field of SYNC_FIELDS) {
       if (field in data && data[field] !== (existing as Record<string, unknown>)[field]) {
@@ -154,7 +151,7 @@ export async function updateAgent(id: string, data: Record<string, unknown>) {
       try {
         const provider = getProvider(agent.provider)
         if (provider.updateAgent) {
-          await provider.updateAgent(existing.elevenLabsAgentId, changedConfig)
+          await provider.updateAgent(existing.ultravoxAgentId, changedConfig)
         }
       } catch (err) {
         console.error('Failed to sync agent update to provider:', err)
@@ -173,12 +170,12 @@ export async function deleteAgent(id: string) {
     data: { isActive: false },
   })
 
-  // Delete from ElevenLabs if synced
-  if (existing?.elevenLabsAgentId) {
+  // Delete from provider if synced
+  if (existing?.ultravoxAgentId) {
     try {
       const provider = getProvider(existing.provider)
       if (provider.deleteAgent) {
-        await provider.deleteAgent(existing.elevenLabsAgentId)
+        await provider.deleteAgent(existing.ultravoxAgentId)
       }
     } catch (err) {
       console.error('Failed to delete agent from provider:', err)
@@ -194,16 +191,13 @@ export async function syncAgent(id: string) {
   if (!agent) throw new Error('Agent not found')
 
   // Build knowledge_base config
-  let kbDocs: Array<{ type: 'id'; id: string }> = []
-  if (agent.useKnowledgeBase) {
-    const docs = await prisma.knowledgeBaseDocument.findMany({
-      where: { userId: agent.userId, agentId: agent.id, elevenLabsDocId: { not: null } },
-      select: { elevenLabsDocId: true },
-    })
-    kbDocs = docs
-      .filter((d) => d.elevenLabsDocId != null)
-      .map((d) => ({ type: 'id' as const, id: d.elevenLabsDocId! }))
-  }
+  const kbCorpusIds = agent.useKnowledgeBase
+    ? (await prisma.knowledgeBaseDocument.findMany({
+        where: { userId: agent.userId, agentId: agent.id, syncStatus: 'SYNCED', ultravoxCorpusId: { not: null } },
+        select: { ultravoxCorpusId: true },
+        distinct: ['ultravoxCorpusId'],
+      })).map(d => d.ultravoxCorpusId!).filter(Boolean)
+    : []
 
   // Build tools config
   const toolsConfig = agent.tools.map((tool) => ({
@@ -215,7 +209,7 @@ export async function syncAgent(id: string) {
   }))
 
   let effectivePrompt = withEndCallInstruction(agent.systemPrompt)
-  if (agent.useKnowledgeBase && kbDocs.length > 0) {
+  if (agent.useKnowledgeBase && kbCorpusIds.length > 0) {
     effectivePrompt = withKbInstruction(effectivePrompt)
   }
 
@@ -226,21 +220,21 @@ export async function syncAgent(id: string) {
     voice: agent.voice,
     language: agent.language,
     maxDuration: agent.maxDuration,
-    knowledge_base: kbDocs.length > 0 ? kbDocs : undefined,
+    knowledge_base: kbCorpusIds.length > 0 ? kbCorpusIds.map(id => ({ type: 'id' as const, id })) : undefined,
     tools: toolsConfig,
   }
 
   const provider = getProvider(agent.provider)
 
-  if (agent.elevenLabsAgentId && provider.updateAgent) {
+  if (agent.ultravoxAgentId && provider.updateAgent) {
     try {
-      await provider.updateAgent(agent.elevenLabsAgentId, agentConfig)
-      return { status: 'updated', providerAgentId: agent.elevenLabsAgentId }
+      await provider.updateAgent(agent.ultravoxAgentId, agentConfig)
+      return { status: 'updated', providerAgentId: agent.ultravoxAgentId }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       if (!msg.includes('404') && !msg.toLowerCase().includes('not found')) throw err
-      // Stale agent ID — clear it and fall through to create
-      await prisma.agent.update({ where: { id }, data: { elevenLabsAgentId: null } })
+      // Stale agent ID, clear it and fall through to create
+      await prisma.agent.update({ where: { id }, data: { ultravoxAgentId: null } })
     }
   }
 
@@ -248,7 +242,7 @@ export async function syncAgent(id: string) {
     const { providerAgentId } = await provider.createAgent(agentConfig)
     await prisma.agent.update({
       where: { id },
-      data: { elevenLabsAgentId: providerAgentId },
+      data: { ultravoxAgentId: providerAgentId },
     })
     return { status: 'created', providerAgentId }
   }
@@ -331,9 +325,9 @@ The JSON must have these exact fields:
 {
   "name": "short catchy agent name (2-4 words)",
   "description": "1-2 sentence description of what this agent does",
-  "systemPrompt": "detailed system prompt for the voice agent — include persona, tone, objectives, how to greet, handle objections, and end calls gracefully. MUST include instructions to use the end_call tool when: user says goodbye, objective is met, user is not interested, or user is unresponsive. Minimum 150 words.",
-  "firstMessage": "the very first thing the agent says when the call connects — natural, warm, professional. 1-2 sentences.",
-  "voice": "one of: rachel, domi, bella, antoni, josh, arnold, adam, sam (choose best match for the use case)",
+  "systemPrompt": "detailed system prompt for the voice agent. Include persona, tone, objectives, how to greet, handle objections, and end calls gracefully. MUST include instructions to use the hangUp tool when: user says goodbye, objective is met, user is not interested, or user is unresponsive. Minimum 150 words.",
+  "firstMessage": "the very first thing the agent says when the call connects. Natural, warm, professional. 1-2 sentences.",
+  "voice": "one of: Mark, Emily, Luna, Aria, Tanya, James, Sofia (choose best match for the use case)",
   "language": "language code like en, es, fr, de",
   "temperature": 0.7
 }`

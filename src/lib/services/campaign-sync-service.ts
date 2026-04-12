@@ -69,7 +69,7 @@ export async function syncCampaignCalls(campaignId: string): Promise<{
       }
     }
 
-    const provider = getProvider(campaign.agent.provider || 'ELEVENLABS')
+    const provider = getProvider(campaign.agent.provider || 'ULTRAVOX')
 
     // Poll each call
     const pollResults = await Promise.allSettled(

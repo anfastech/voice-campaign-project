@@ -84,7 +84,7 @@ export default function AgentsPage() {
                         <Badge variant="secondary" className="text-[10px] uppercase">
                           {agent.language}
                         </Badge>
-                        {agent.elevenLabsAgentId ? (
+                        {agent.ultravoxAgentId ? (
                           <Badge variant="default" className="text-[10px]">
                             <Link2 className="w-2.5 h-2.5" />
                             Deployed
@@ -134,7 +134,7 @@ export default function AgentsPage() {
                         {agent._count.campaigns}
                       </span>
                       <span className="text-[9px] text-muted-foreground">
-                        Camps
+                        Campaigns
                       </span>
                     </div>
                   )}

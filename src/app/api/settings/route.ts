@@ -14,9 +14,9 @@ export async function GET() {
     })
 
     const integrations = {
-      voiceEngine: { connected: Boolean(process.env.ELEVENLABS_API_KEY) },
+      voiceEngine: { connected: Boolean(process.env.ULTRAVOX_API_KEY) },
       aiModel: { connected: Boolean(process.env.ANTHROPIC_API_KEY) },
-      telephony: { connected: Boolean(process.env.ELEVENLABS_PHONE_NUMBER_ID) },
+      telephony: { connected: Boolean(process.env.TWILIO_ACCOUNT_SID) },
     }
 
     return NextResponse.json({

@@ -8,7 +8,7 @@ const agentSchema = z.object({
   description: z.string().optional(),
   systemPrompt: z.string().min(1),
   firstMessage: z.string().optional(),
-  provider: z.enum(['ULTRAVOX', 'ELEVENLABS', 'VAPI', 'LIVEKIT']).default('ULTRAVOX'),
+  provider: z.enum(['ULTRAVOX']).default('ULTRAVOX'),
   voice: z.string().default('Mark'),
   language: z.string().default('en'),
   temperature: z.number().min(0).max(1).default(0.7),

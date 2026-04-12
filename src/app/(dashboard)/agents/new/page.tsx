@@ -68,7 +68,7 @@ const DEFAULT_FORM: AgentForm = {
   description: '',
   systemPrompt: '',
   firstMessage: '',
-  voice: 'rachel',
+  voice: 'Mark',
   language: 'en',
   temperature: 0.7,
   maxDuration: 300,
@@ -97,7 +97,7 @@ export default function NewAgentPage() {
       .then((r) => r.json())
       .then((data) => {
         const docs = Array.isArray(data) ? data : (data.documents ?? [])
-        setKbDocCount(docs.filter((d: { elevenLabsDocId?: string | null }) => d.elevenLabsDocId).length)
+        setKbDocCount(docs.filter((d: { syncStatus?: string }) => d.syncStatus === 'SYNCED').length)
       })
       .catch(() => setKbDocCount(0))
   }, [])
@@ -691,7 +691,7 @@ export default function NewAgentPage() {
               Cancel
             </Button>
             <Button
-              onClick={() => createAgent.mutate({ ...form, provider: 'ELEVENLABS' })}
+              onClick={() => createAgent.mutate({ ...form, provider: 'ULTRAVOX' })}
               disabled={!isValid || createAgent.isPending}
             >
               {createAgent.isPending ? (

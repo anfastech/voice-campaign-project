@@ -59,8 +59,6 @@ export default function AgentTestPage() {
   const [errorMsg, setErrorMsg] = useState('')
   const transcriptRef = useRef<HTMLDivElement>(null)
 
-  // Provider-specific session refs
-  const vapiRef = useRef<any>(null)
   const ultravoxRef = useRef<any>(null)
 
   const { data: agent, isLoading } = useQuery({
@@ -94,50 +92,6 @@ export default function AgentTestPage() {
       return [...prev, { role, text, ts: Date.now() }]
     })
   }, [])
-
-  // ─── VAPI call ─────────────────────────────────────────────────────────────
-  const startVapiCall = useCallback(async (assistantConfig: Record<string, unknown>) => {
-    const publicKey = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY
-    if (!publicKey) {
-      setErrorMsg('NEXT_PUBLIC_VAPI_PUBLIC_KEY is not configured. Add it to your .env.local file.')
-      setStatus('error')
-      return
-    }
-
-    try {
-      // Dynamic import to avoid SSR issues
-      const { default: Vapi } = await import('@vapi-ai/web')
-      const vapi = new Vapi(publicKey)
-      vapiRef.current = vapi
-
-      vapi.on('call-start', () => setStatus('active'))
-      vapi.on('call-end', () => {
-        setStatus('ended')
-        setVolume(0)
-      })
-      vapi.on('error', (e: unknown) => {
-        console.error('VAPI error:', e)
-        setErrorMsg('Call error. Check console for details.')
-        setStatus('error')
-        setVolume(0)
-      })
-      vapi.on('volume-level', (level: number) => setVolume(level))
-      vapi.on('message', (msg: any) => {
-        if (msg.type === 'transcript') {
-          const role = msg.role === 'assistant' ? 'agent' : 'user'
-          if (msg.transcriptType === 'final' && msg.transcript) {
-            addTranscriptLine(role, msg.transcript)
-          }
-        }
-      })
-
-      await vapi.start(assistantConfig)
-    } catch (err) {
-      console.error('VAPI start error:', err)
-      setErrorMsg('Failed to start VAPI call. Make sure your public key is valid.')
-      setStatus('error')
-    }
-  }, [addTranscriptLine])
 
   // ─── Ultravox call ─────────────────────────────────────────────────────────
   const startUltravoxCall = useCallback(async (joinUrl: string) => {
@@ -232,9 +186,7 @@ export default function AgentTestPage() {
         return
       }
 
-      if (data.provider === 'VAPI') {
-        await startVapiCall(data.assistantConfig)
-      } else if (data.provider === 'ULTRAVOX') {
+      if (data.provider === 'ULTRAVOX') {
         await startUltravoxCall(data.joinUrl)
       } else {
         setErrorMsg(`Live browser testing is not available for ${data.provider}.`)
@@ -249,10 +201,6 @@ export default function AgentTestPage() {
 
   // ─── End call ──────────────────────────────────────────────────────────────
   const endCall = useCallback(() => {
-    if (vapiRef.current) {
-      try { vapiRef.current.stop() } catch { /* ignore */ }
-      vapiRef.current = null
-    }
     if (ultravoxRef.current) {
       try { ultravoxRef.current.leaveCall() } catch { /* ignore */ }
       ultravoxRef.current = null
@@ -264,9 +212,6 @@ export default function AgentTestPage() {
 
   // ─── Mute/unmute ──────────────────────────────────────────────────────────
   const toggleMute = () => {
-    if (vapiRef.current) {
-      vapiRef.current.setMuted(!muted)
-    }
     if (ultravoxRef.current) {
       if (muted) ultravoxRef.current.unmuteMic()
       else ultravoxRef.current.muteMic()
@@ -298,6 +243,7 @@ export default function AgentTestPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => { endCall(); router.back() }}
+            aria-label="Go back"
             className="w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105"
             style={{ border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--muted-foreground)' }}
           >
@@ -308,7 +254,7 @@ export default function AgentTestPage() {
               {isLoading ? 'Loading…' : agentAny?.name || 'Agent Test'}
             </h1>
             <p className="text-xs mt-0.5" style={{ color: 'var(--muted-foreground)' }}>
-              Live voice testing
+              Test your agent live in the browser via WebRTC
             </p>
           </div>
           {agentAny && (
@@ -417,6 +363,7 @@ export default function AgentTestPage() {
               <button
                 onClick={startCall}
                 disabled={isLoading || !!agentAny?.error}
+                aria-label="Start test call"
                 className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl font-semibold text-white transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   background: 'linear-gradient(135deg, oklch(0.49 0.263 281), oklch(0.65 0.22 310))',
@@ -432,6 +379,7 @@ export default function AgentTestPage() {
                 <button
                   onClick={toggleMute}
                   disabled={!isActive}
+                  aria-label={muted ? 'Unmute microphone' : 'Mute microphone'}
                   className="w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-40"
                   style={{
                     background: muted ? 'oklch(0.59 0.245 15 / 15%)' : 'var(--card)',
@@ -445,6 +393,7 @@ export default function AgentTestPage() {
                 {/* End call button */}
                 <button
                   onClick={endCall}
+                  aria-label="End call"
                   className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl font-semibold text-white transition-all duration-200 hover:scale-105 active:scale-95"
                   style={{
                     background: 'oklch(0.49 0.245 15)',
@@ -534,7 +483,7 @@ export default function AgentTestPage() {
             <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--muted-foreground)' }}>
               Test Setup
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 { label: 'Agent', value: agentAny.name },
                 { label: 'Voice', value: agentAny.voice || 'Default' },

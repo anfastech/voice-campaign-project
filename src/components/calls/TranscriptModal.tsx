@@ -19,7 +19,8 @@ interface Call {
   summary?: string | null
   startedAt: string
   recordingAvailable?: boolean
-  elevenLabsCallId?: string | null
+  providerCallId?: string | null
+  ultravoxCallId?: string | null
   contact?: { name?: string | null } | null
   agent?: { name: string } | null
   campaign?: { name: string } | null
@@ -42,7 +43,7 @@ export function TranscriptModal({ call, onClose }: TranscriptModalProps) {
   if (!call) return null
 
   const statusCfg = statusConfig[call.status] || statusConfig.INITIATED
-  const hasRecording = call.recordingAvailable && call.elevenLabsCallId
+  const hasRecording = call.recordingAvailable && (call.providerCallId || call.ultravoxCallId)
 
   return (
     <Dialog open={!!call} onOpenChange={onClose}>

@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 
-const EL_BASE = 'https://api.elevenlabs.io/v1'
+const ULTRAVOX_BASE = process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'
 
-async function elFetch(path: string) {
-  const res = await fetch(`${EL_BASE}${path}`, {
-    headers: {
-      'xi-api-key': process.env.ELEVENLABS_API_KEY || '',
-    },
+async function uvFetch(path: string) {
+  const res = await fetch(`${ULTRAVOX_BASE}${path}`, {
+    headers: { 'X-API-Key': process.env.ULTRAVOX_API_KEY || '' },
   })
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText)
-    return { error: `ElevenLabs API ${res.status}: ${text}` }
+    return { error: `Ultravox API ${res.status}: ${text}` }
   }
   return res.json()
 }
@@ -25,7 +23,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       select: {
         id: true,
         name: true,
-        elevenLabsAgentId: true,
+        ultravoxAgentId: true,
         provider: true,
         calls: {
           orderBy: { createdAt: 'desc' },
@@ -35,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
             status: true,
             duration: true,
             providerCallId: true,
-            elevenLabsCallId: true,
+            ultravoxCallId: true,
             errorMessage: true,
             createdAt: true,
             endedAt: true,
@@ -53,46 +51,41 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
         id: agent.id,
         name: agent.name,
         provider: agent.provider,
-        elevenLabsAgentId: agent.elevenLabsAgentId,
+        ultravoxAgentId: agent.ultravoxAgentId,
       },
       recentCalls: agent.calls,
       webhookUrl: {
-        configured: `${(process.env.APP_URL || '').replace(/\/$/, '')}/api/webhooks/elevenlabs`,
+        configured: `${(process.env.APP_URL || '').replace(/\/$/, '')}/api/webhooks/ultravox`,
         appUrlEnv: process.env.APP_URL || '(not set)',
       },
     }
 
-    // Fetch ElevenLabs agent details if synced
-    if (agent.elevenLabsAgentId) {
-      const elAgent = await elFetch(`/convai/agents/${agent.elevenLabsAgentId}`)
-      diagnosis.elevenLabsAgent = {
-        webhookUrl: elAgent?.platform_settings?.webhook?.url,
-        status: elAgent.error ? 'error' : 'found',
-        ...(elAgent.error ? { error: elAgent.error } : {}),
+    // Fetch Ultravox agent details if synced
+    if (agent.ultravoxAgentId) {
+      const uvAgent = await uvFetch(`/agents/${agent.ultravoxAgentId}`)
+      diagnosis.ultravoxAgent = {
+        webhookUrl: uvAgent?.callEndedWebhookUrl,
+        status: uvAgent.error ? 'error' : 'found',
+        ...(uvAgent.error ? { error: uvAgent.error } : {}),
       }
     }
 
-    // Fetch ElevenLabs conversation details for recent calls
-    const conversationDiags = []
+    // Fetch Ultravox call details for recent calls
+    const callDiags = []
     for (const call of agent.calls.slice(0, 3)) {
-      const convId = call.elevenLabsCallId || call.providerCallId
-      if (!convId) continue
-      const conv = await elFetch(`/convai/conversations/${convId}`)
-      conversationDiags.push({
+      const callId = call.ultravoxCallId || call.providerCallId
+      if (!callId) continue
+      const callDetails = await uvFetch(`/calls/${callId}`)
+      callDiags.push({
         callId: call.id,
-        conversationId: convId,
+        providerCallId: callId,
         dbStatus: call.status,
-        elStatus: conv.status,
-        elDuration: conv.metadata?.call_duration_secs,
-        terminationReason: conv.metadata?.termination_reason,
-        errorMessage: conv.metadata?.error_message,
-        transcript: conv.transcript
-          ?.map((t: { role: string; message: string }) => `${t.role}: ${t.message}`)
-          .join('\n'),
-        ...(conv.error ? { fetchError: conv.error } : {}),
+        uvStatus: callDetails.status,
+        uvEndReason: callDetails.endReason,
+        ...(callDetails.error ? { fetchError: callDetails.error } : {}),
       })
     }
-    diagnosis.conversationDetails = conversationDiags
+    diagnosis.callDetails = callDiags
 
     return NextResponse.json(diagnosis)
   } catch (error) {

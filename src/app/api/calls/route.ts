@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
       limit: parseInt(searchParams.get('limit') || '50'),
     })
 
-    // Inline: fetch transcripts from ElevenLabs for calls missing them
+    // Inline: fetch transcripts from provider for calls missing them
     const calls = result.calls || []
     const callsToBackfill = calls.filter(
       (c: any) => !c.transcript && c.providerCallId && c.status !== 'INITIATED'
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
       await Promise.allSettled(
         callsToBackfill.slice(0, 5).map(async (call: any) => {
           try {
-            const provider = getProvider(call.agent?.provider || 'ELEVENLABS')
+            const provider = getProvider(call.agent?.provider || 'ULTRAVOX')
             if (!provider.getCall) return
 
             const details = await provider.getCall(call.providerCallId)

@@ -26,7 +26,7 @@ export function registerAgentTools(server: McpServer) {
       name: z.string().min(1),
       description: z.string().optional(),
       systemPrompt: z.string().min(1),
-      provider: z.enum(['ELEVENLABS']).optional().default('ELEVENLABS'),
+      provider: z.enum(['ULTRAVOX']).optional().default('ULTRAVOX'),
       voice: z.string().optional(),
       language: z.string().optional(),
       temperature: z.number().min(0).max(1).optional(),
@@ -49,7 +49,7 @@ export function registerAgentTools(server: McpServer) {
   })
 
   server.registerTool('update_agent', {
-    description: 'Update an existing voice AI agent. Changes are synced to ElevenLabs if the agent is registered.',
+    description: 'Update an existing voice AI agent. Changes are synced to the provider if the agent is registered.',
     inputSchema: {
       id: z.string(),
       name: z.string().optional(),
@@ -68,7 +68,7 @@ export function registerAgentTools(server: McpServer) {
   })
 
   server.registerTool('delete_agent', {
-    description: 'Soft-delete a voice AI agent. Also removes the agent from ElevenLabs if synced.',
+    description: 'Soft-delete a voice AI agent. Also removes the agent from the provider if synced.',
     inputSchema: {
       id: z.string(),
     },
@@ -78,7 +78,7 @@ export function registerAgentTools(server: McpServer) {
   })
 
   server.registerTool('sync_agent', {
-    description: 'Manually sync an agent to ElevenLabs. Creates the agent on ElevenLabs if not yet synced, or updates it if already synced.',
+    description: 'Manually sync an agent to Ultravox. Creates the agent on Ultravox if not yet synced, or updates it if already synced.',
     inputSchema: {
       id: z.string(),
     },

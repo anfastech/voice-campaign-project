@@ -97,8 +97,6 @@ export async function processCallEvent(event: {
     where: {
       OR: [
         { ultravoxCallId: callId },
-        { vapiCallId: callId },
-        { elevenLabsCallId: callId },
         { providerCallId: callId },
       ],
     },

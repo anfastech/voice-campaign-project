@@ -1,23 +1,9 @@
 import type { VoiceProviderService } from './types'
-import { elevenLabsProvider } from './elevenlabs'
-import { elevenLabsMcpProvider } from './elevenlabs-mcp'
+import { ultravoxProvider } from './ultravox'
 
-export { elevenLabsProvider } from './elevenlabs'
-export { elevenLabsMcpProvider } from './elevenlabs-mcp'
+export { ultravoxProvider } from './ultravox'
 export * from './types'
 
-function getElevenLabsProvider(): VoiceProviderService {
-  if (process.env.USE_ELEVENLABS_MCP === 'true') {
-    return elevenLabsMcpProvider
-  }
-  return elevenLabsProvider
-}
-
-const elevenlabs = getElevenLabsProvider()
-
-export function getProvider(providerName?: string): VoiceProviderService {
-  if (providerName && providerName.toUpperCase() !== 'ELEVENLABS') {
-    console.warn(`Provider "${providerName}" is not enabled, using ElevenLabs`)
-  }
-  return elevenlabs
+export function getProvider(_providerName?: string): VoiceProviderService {
+  return ultravoxProvider
 }

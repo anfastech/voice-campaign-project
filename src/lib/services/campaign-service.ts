@@ -159,7 +159,7 @@ export async function startNextBatch(campaignId: string): Promise<{
           temperature: agent.temperature,
           maxDuration: agent.maxDuration,
           phoneNumber: cc.contact.phoneNumber,
-          providerAgentId: agent.elevenLabsAgentId || undefined,
+          providerAgentId: agent.ultravoxAgentId || undefined,
           metadata: {
             name: cc.contact.name || cc.contact.phoneNumber,
             campaignId: campaign.id,
@@ -169,10 +169,8 @@ export async function startNextBatch(campaignId: string): Promise<{
 
         const providerCallFields: Record<string, string> = {
           providerCallId: result.providerCallId,
+          ultravoxCallId: result.providerCallId,
         }
-        if (result.provider === 'ULTRAVOX') providerCallFields.ultravoxCallId = result.providerCallId
-        if (result.provider === 'ELEVENLABS') providerCallFields.elevenLabsCallId = result.providerCallId
-        if (result.provider === 'VAPI') providerCallFields.vapiCallId = result.providerCallId
 
         await prisma.call.create({
           data: {
@@ -264,10 +262,10 @@ export async function startCampaign(id: string) {
     throw new Error('No pending contacts to call')
   }
 
-  // Ensure agent is synced to provider with latest config (end_call tool, webhook URL, etc.)
+  // Ensure agent is synced to provider with latest config (hangUp tool, webhook URL, etc.)
   const agent = await prisma.agent.findFirst({
     where: { campaigns: { some: { id } } },
-    select: { id: true, provider: true, elevenLabsAgentId: true },
+    select: { id: true, provider: true, ultravoxAgentId: true },
   })
   if (agent) {
     try {
@@ -283,7 +281,7 @@ export async function startCampaign(id: string) {
   })
 
   const batchResult = await startNextBatch(id)
-  const providerName = agent?.provider || 'ELEVENLABS'
+  const providerName = agent?.provider || 'ULTRAVOX'
 
   return {
     provider: providerName,

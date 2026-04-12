@@ -20,7 +20,7 @@ export interface VoiceCallConfig {
   voice?: string
   temperature?: number
   maxDuration?: number
-  phoneNumber: string // destination phone number
+  phoneNumber?: string // destination phone number (omit for WebRTC)
   fromNumber?: string // caller ID (if supported)
   providerAgentId?: string // reuse a persistent provider-side agent
   metadata?: Record<string, string>
@@ -61,26 +61,25 @@ export interface VoiceProviderService {
 
 // Voice options per provider
 export const PROVIDER_VOICES: Record<string, { id: string; label: string }[]> = {
-  ELEVENLABS: [
-    { id: 'rachel', label: 'Rachel (Female, American)' },
-    { id: 'domi', label: 'Domi (Female, American)' },
-    { id: 'bella', label: 'Bella (Female, American)' },
-    { id: 'antoni', label: 'Antoni (Male, American)' },
-    { id: 'josh', label: 'Josh (Male, American)' },
-    { id: 'arnold', label: 'Arnold (Male, American)' },
-    { id: 'adam', label: 'Adam (Male, American)' },
-    { id: 'sam', label: 'Sam (Male, American)' },
+  ULTRAVOX: [
+    { id: 'Mark', label: 'Mark (Male, American)' },
+    { id: 'Emily', label: 'Emily (Female, American)' },
+    { id: 'Luna', label: 'Luna (Female, British)' },
+    { id: 'Aria', label: 'Aria (Female, American)' },
+    { id: 'Tanya', label: 'Tanya (Female, American)' },
+    { id: 'James', label: 'James (Male, British)' },
+    { id: 'Sofia', label: 'Sofia (Female, Spanish)' },
   ],
 }
 
 export const PROVIDER_META: Record<string, { label: string; color: string; bg: string; description: string; supportsWebRTC?: boolean }> = {
-  ELEVENLABS: {
-    label: 'ElevenLabs',
-    color: 'oklch(0.55 0.215 163)',
-    bg: 'oklch(0.55 0.215 163 / 10%)',
-    description: 'Hyper-realistic voice synthesis — industry-leading voice quality',
-    supportsWebRTC: false,
+  ULTRAVOX: {
+    label: 'Ultravox',
+    color: 'oklch(0.55 0.215 270)',
+    bg: 'oklch(0.55 0.215 270 / 10%)',
+    description: 'Real-time voice AI with native speech understanding',
+    supportsWebRTC: true,
   },
 }
 
-export const VOICE_OPTIONS = PROVIDER_VOICES.ELEVENLABS.map(v => ({ id: v.id, label: v.label }))
+export const VOICE_OPTIONS = PROVIDER_VOICES.ULTRAVOX.map(v => ({ id: v.id, label: v.label }))

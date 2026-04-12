@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Activity, Webhook, Shield, CheckCircle2, XCircle,
   Moon, Sun, Globe, Save, Loader2, Eye, EyeOff,
-  Volume2, Bot, Phone,
+  Volume2, Bot, Phone, Trash2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
@@ -49,6 +49,40 @@ export default function SettingsPage() {
   const [webhookSecret, setWebhookSecret] = useState('')
   const [showSecret, setShowSecret] = useState(false)
 
+  // Telephony state
+  const [twilioSid, setTwilioSid] = useState('')
+  const [twilioToken, setTwilioToken] = useState('')
+  const [showTwilioToken, setShowTwilioToken] = useState(false)
+
+  const { data: telephonyData, isLoading: telephonyLoading } = useQuery({
+    queryKey: ['telephony'],
+    queryFn: () => fetch('/api/settings/telephony').then((r) => r.json()),
+  })
+
+  const saveTelephonyMutation = useMutation({
+    mutationFn: (body: { accountSid: string; authToken: string }) =>
+      fetch('/api/settings/telephony', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['telephony'] })
+      queryClient.invalidateQueries({ queryKey: ['settings'] })
+      setTwilioSid('')
+      setTwilioToken('')
+    },
+  })
+
+  const removeTelephonyMutation = useMutation({
+    mutationFn: () =>
+      fetch('/api/settings/telephony', { method: 'DELETE' }).then((r) => r.json()),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['telephony'] })
+      queryClient.invalidateQueries({ queryKey: ['settings'] })
+    },
+  })
+
   useEffect(() => {
     if (data?.webhook) {
       setWebhookUrl(data.webhook.url || '')
@@ -72,6 +106,16 @@ export default function SettingsPage() {
     const body: Record<string, string | null> = { webhookUrl: webhookUrl || null }
     if (webhookSecret) body.webhookSecret = webhookSecret
     saveMutation.mutate(body)
+  }
+
+  const handleSaveTelephony = () => {
+    if (!twilioSid || !twilioToken) return
+    saveTelephonyMutation.mutate({ accountSid: twilioSid, authToken: twilioToken })
+  }
+
+  const handleRemoveTelephony = () => {
+    if (!confirm('Remove Twilio configuration? Outbound calls will stop working until you reconfigure.')) return
+    removeTelephonyMutation.mutate()
   }
 
   if (isLoading) {
@@ -100,6 +144,153 @@ export default function SettingsPage() {
           <IntegrationCard name="AI Model" icon={Bot} connected={integrations.aiModel?.connected ?? false} />
           <IntegrationCard name="Telephony" icon={Phone} connected={integrations.telephony?.connected ?? false} />
         </div>
+      </section>
+
+      <Separator />
+
+      {/* Telephony (Twilio) */}
+      <section>
+        <div className="mb-4">
+          <h2 className="text-base font-bold text-foreground">Telephony</h2>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            Configure your Twilio account for outbound calls
+          </p>
+        </div>
+
+        <Card className="shadow-none">
+          <CardContent className="p-5 space-y-4">
+            {telephonyLoading ? (
+              <div className="h-20 rounded-lg animate-pulse bg-muted" />
+            ) : telephonyData?.configured ? (
+              <>
+                <div className="flex items-center gap-2 p-3 rounded-lg text-sm bg-emerald-500/10 text-emerald-600">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  Twilio is configured on Ultravox
+                </div>
+                <div className="space-y-2">
+                  <Label>Account SID</Label>
+                  <Input
+                    value={telephonyData.accountSid || ''}
+                    readOnly
+                    className="font-mono text-sm bg-muted cursor-default"
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  To update credentials, enter new values below and save.
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="twilio-sid-update">New Account SID</Label>
+                  <Input
+                    id="twilio-sid-update"
+                    value={twilioSid}
+                    onChange={(e) => setTwilioSid(e.target.value)}
+                    placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                    className="font-mono text-sm"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="twilio-token-update">New Auth Token</Label>
+                  <div className="relative">
+                    <Input
+                      id="twilio-token-update"
+                      type={showTwilioToken ? 'text' : 'password'}
+                      value={twilioToken}
+                      onChange={(e) => setTwilioToken(e.target.value)}
+                      placeholder="Enter auth token"
+                      className="font-mono text-sm pr-10"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1 h-7 w-7"
+                      onClick={() => setShowTwilioToken(!showTwilioToken)}
+                    >
+                      {showTwilioToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex justify-between pt-1">
+                  <Button
+                    variant="destructive"
+                    onClick={handleRemoveTelephony}
+                    disabled={removeTelephonyMutation.isPending}
+                  >
+                    {removeTelephonyMutation.isPending ? (
+                      <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5 mr-2" />
+                    )}
+                    Remove
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={handleSaveTelephony}
+                    disabled={!twilioSid || !twilioToken || saveTelephonyMutation.isPending}
+                  >
+                    {saveTelephonyMutation.isPending ? (
+                      <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5 mr-2" />
+                    )}
+                    {saveTelephonyMutation.isPending ? 'Saving...' : 'Update Credentials'}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center gap-2 p-3 rounded-lg text-sm bg-muted text-muted-foreground">
+                  <XCircle className="w-4 h-4 shrink-0" />
+                  Twilio is not configured. Add your credentials to enable outbound calls.
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="twilio-sid">Account SID</Label>
+                  <Input
+                    id="twilio-sid"
+                    value={twilioSid}
+                    onChange={(e) => setTwilioSid(e.target.value)}
+                    placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                    className="font-mono text-sm"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="twilio-token">Auth Token</Label>
+                  <div className="relative">
+                    <Input
+                      id="twilio-token"
+                      type={showTwilioToken ? 'text' : 'password'}
+                      value={twilioToken}
+                      onChange={(e) => setTwilioToken(e.target.value)}
+                      placeholder="Enter auth token"
+                      className="font-mono text-sm pr-10"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1 h-7 w-7"
+                      onClick={() => setShowTwilioToken(!showTwilioToken)}
+                    >
+                      {showTwilioToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex justify-end pt-1">
+                  <Button
+                    variant="secondary"
+                    onClick={handleSaveTelephony}
+                    disabled={!twilioSid || !twilioToken || saveTelephonyMutation.isPending}
+                  >
+                    {saveTelephonyMutation.isPending ? (
+                      <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5 mr-2" />
+                    )}
+                    {saveTelephonyMutation.isPending ? 'Saving...' : 'Save Credentials'}
+                  </Button>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
       </section>
 
       <Separator />

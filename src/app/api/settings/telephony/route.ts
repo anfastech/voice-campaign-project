@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth-utils'
+import { prisma } from '@/lib/prisma'
 
 const UV_BASE = process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'
 const uvHeaders = () => ({
@@ -69,6 +70,16 @@ export async function POST(req: NextRequest) {
     }
 
     const data = await res.json()
+
+    // Persist Twilio credentials locally so we can call Twilio APIs directly
+    // (e.g. listing phone numbers). Ultravox only returns a token prefix, not the full token.
+    const userId = user.role === 'admin' ? user.id : user.adminUserId!
+    await prisma.brandingSettings.upsert({
+      where: { userId },
+      update: { twilioAccountSid: accountSid, twilioAuthToken: authToken },
+      create: { userId, twilioAccountSid: accountSid, twilioAuthToken: authToken },
+    })
+
     return NextResponse.json({
       configured: true,
       accountSid: data.accountSid,
@@ -93,6 +104,13 @@ export async function DELETE() {
     if (!res.ok && res.status !== 404) {
       return NextResponse.json({ error: 'Failed to remove telephony config' }, { status: 502 })
     }
+
+    // Clear locally stored Twilio credentials
+    const userId = user.role === 'admin' ? user.id : user.adminUserId!
+    await prisma.brandingSettings.updateMany({
+      where: { userId },
+      data: { twilioAccountSid: null, twilioAuthToken: null },
+    })
 
     return NextResponse.json({ configured: false })
   } catch (error) {

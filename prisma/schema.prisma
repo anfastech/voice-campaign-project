@@ -390,17 +390,19 @@ model ClientAgent {
 }
 
 model BrandingSettings {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  platformName  String   @default("Voice Campaign Platform")
-  logoUrl       String?
-  faviconUrl    String?
-  primaryColor  String   @default("#171717")
-  accentColor   String   @default("#3b82f6")
-  webhookUrl    String?
-  webhookSecret String?
-  updatedAt     DateTime @updatedAt
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platformName     String   @default("Voice Campaign Platform")
+  logoUrl          String?
+  faviconUrl       String?
+  primaryColor     String   @default("#171717")
+  accentColor      String   @default("#3b82f6")
+  webhookUrl       String?
+  webhookSecret    String?
+  twilioAccountSid String?
+  twilioAuthToken  String?
+  updatedAt        DateTime @updatedAt
 }
 
 model ClientIntegration {

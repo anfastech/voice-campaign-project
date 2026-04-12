@@ -33,12 +33,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const data = await req.json()
   const updateData: Record<string, unknown> = {}
 
+  // Backward compat: still accept these if sent, but they are no longer required
   if (data.accountSid !== undefined) updateData.accountSid = data.accountSid
   if (data.authToken !== undefined) updateData.authToken = data.authToken
   if (data.phoneNumber !== undefined) updateData.phoneNumber = data.phoneNumber
   if (data.webhookUrl !== undefined) updateData.webhookUrl = data.webhookUrl
 
-  // Auto-set isConnected if account SID and auth token are both provided
+  // Phone-number-based connection: connected when a phone number is assigned
+  if (data.phoneNumber !== undefined) {
+    updateData.isConnected = data.phoneNumber.trim().length > 0
+  }
+
+  // Legacy: also mark connected if both SID and token are provided
   if (data.accountSid && data.authToken) updateData.isConnected = true
   if (data.accountSid === '' || data.authToken === '') updateData.isConnected = false
 

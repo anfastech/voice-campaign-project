@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeft, Bot, Check, Key, ExternalLink, Copy, Phone,
-  Shield, CheckCircle2, XCircle, Loader2, Eye, EyeOff, Save,
+  Shield, CheckCircle2, Loader2, Save,
   MessageSquare, Megaphone, Target,
 } from 'lucide-react'
 import Link from 'next/link'
@@ -67,11 +67,7 @@ export default function ClientDetailPage() {
   const [copied, setCopied] = useState(false)
 
   // Integration form state
-  const [accountSid, setAccountSid] = useState('')
-  const [authToken, setAuthToken] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
-  const [showAuthToken, setShowAuthToken] = useState(false)
-  const [testResult, setTestResult] = useState<{ valid: boolean; error?: string; accountName?: string } | null>(null)
 
   const { data: client, isLoading } = useQuery({
     queryKey: ['client', id],
@@ -104,7 +100,6 @@ export default function ClientDetailPage() {
 
   useEffect(() => {
     if (client?.integration) {
-      setAccountSid(client.integration.accountSid || '')
       setPhoneNumber(client.integration.phoneNumber || '')
     }
   }, [client])
@@ -135,21 +130,11 @@ export default function ClientDetailPage() {
   const saveIntegrationMutation = useMutation({
     mutationFn: (data: Record<string, string>) =>
       fetch(`/api/clients/${id}/integration`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }).then((r) => r.json()),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['client', id] }); setAuthToken(''); setTestResult(null) },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ['client', id] }) },
   })
 
-  const testConnectionMutation = useMutation({
-    mutationFn: (creds: { accountSid: string; authToken: string }) =>
-      fetch(`/api/clients/${id}/integration/test`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(creds) }).then((r) => r.json()),
-    onSuccess: (data) => setTestResult(data),
-  })
-
-  const handleSaveIntegration = () => {
-    const data: Record<string, string> = {}
-    if (accountSid) data.accountSid = accountSid
-    if (authToken) data.authToken = authToken
-    if (phoneNumber) data.phoneNumber = phoneNumber
-    saveIntegrationMutation.mutate(data)
+  const handleSavePhoneNumber = () => {
+    saveIntegrationMutation.mutate({ phoneNumber })
   }
 
   const handleCopyLink = () => {
@@ -263,48 +248,29 @@ export default function ClientDetailPage() {
           <DashboardConfigEditor clientId={id} clientName={client.name} />
           <ClientBrandingEditor clientId={id} clientName={client.name} />
 
-          {/* Phone Integration */}
+          {/* Phone Number */}
           <Card className="shadow-none">
             <CardHeader>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center"><Phone className="w-5 h-5 text-primary" /></div>
-                <div className="flex-1"><CardTitle className="text-base">Phone Integration</CardTitle><CardDescription>Configure dedicated phone connection</CardDescription></div>
-                <Badge variant={integration?.isConnected ? 'default' : 'secondary'} className="gap-1.5">
-                  {integration?.isConnected ? <><CheckCircle2 className="w-3 h-3" /> Connected</> : <><XCircle className="w-3 h-3" /> Not Connected</>}
-                </Badge>
+                <div className="flex-1"><CardTitle className="text-base">Phone Number</CardTitle><CardDescription>Assign a phone number from your Twilio account for outbound calls</CardDescription></div>
+                {integration?.phoneNumber && (
+                  <Badge variant="outline" className="gap-1.5 text-emerald-600 border-emerald-200">
+                    <CheckCircle2 className="w-3 h-3" /> Assigned
+                  </Badge>
+                )}
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="accountSid">Account SID</Label>
-                <Input id="accountSid" value={accountSid} onChange={(e) => setAccountSid(e.target.value)} placeholder="ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" className="font-mono text-sm" />
+                <Label htmlFor="phoneNumber">Phone Number</Label>
+                <Input id="phoneNumber" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+15551234567" className="font-mono text-sm" />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="authToken">Auth Token</Label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Input id="authToken" type={showAuthToken ? 'text' : 'password'} value={authToken} onChange={(e) => setAuthToken(e.target.value)} placeholder={integration?.hasAuthToken ? '••••••••••••••••' : 'Enter auth token...'} className="font-mono text-sm pr-10" />
-                    <Button variant="ghost" size="icon" className="absolute right-1 top-1 h-7 w-7" onClick={() => setShowAuthToken(!showAuthToken)}>
-                      {showAuthToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    </Button>
-                  </div>
-                  <Button variant="outline" onClick={() => testConnectionMutation.mutate({ accountSid: accountSid || integration?.accountSid || '', authToken: authToken || integration?.authToken || '' })} disabled={(!accountSid && !integration?.accountSid) || (!authToken && !integration?.hasAuthToken) || testConnectionMutation.isPending}>
-                    {testConnectionMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'Test'}
-                  </Button>
-                </div>
-              </div>
-              {testResult && (
-                <div className={`flex items-center gap-2 p-3 rounded-lg text-sm ${testResult.valid ? 'bg-emerald-500/10 text-emerald-600' : 'bg-destructive/10 text-destructive'}`}>
-                  {testResult.valid ? <><CheckCircle2 className="w-4 h-4 shrink-0" /> Connected — {testResult.accountName}</> : <><XCircle className="w-4 h-4 shrink-0" /> {testResult.error}</>}
-                </div>
-              )}
-              <Separator />
-              <div className="space-y-2">
-                <Label htmlFor="phoneNumber">Dedicated Phone Number</Label>
-                <Input id="phoneNumber" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="+1 (555) 123-4567" />
-              </div>
-              <div className="flex justify-end pt-2">
-                <Button onClick={handleSaveIntegration} disabled={saveIntegrationMutation.isPending}><Save className="w-3.5 h-3.5 mr-2" />{saveIntegrationMutation.isPending ? 'Saving...' : 'Save Integration'}</Button>
+              <div className="flex justify-end">
+                <Button variant="secondary" onClick={handleSavePhoneNumber} disabled={saveIntegrationMutation.isPending}>
+                  {saveIntegrationMutation.isPending ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Save className="w-3.5 h-3.5 mr-2" />}
+                  {saveIntegrationMutation.isPending ? 'Saving...' : 'Save'}
+                </Button>
               </div>
             </CardContent>
           </Card>

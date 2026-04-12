@@ -168,22 +168,17 @@ export async function startNextBatch(campaignId: string): Promise<{
   const batchSize = Math.min(campaign.callsPerMinute || 5, campaign.contacts.length)
   const batch = campaign.contacts.slice(0, batchSize)
 
-  // Look up per-client Twilio credentials via Agent -> ClientAgent -> Client -> ClientIntegration.
-  // The agent may be assigned to multiple clients, or none at all (admin-only agent).
-  // Find the first client that has a connected integration with valid credentials.
-  type IntegrationRow = { accountSid?: string | null; authToken?: string | null; phoneNumber?: string | null; isConnected?: boolean }
+  // Option A: Twilio credentials are configured once at the admin/Ultravox level.
+  // We only need the client's assigned phone number from ClientIntegration.
+  type IntegrationRow = { phoneNumber?: string | null; isConnected?: boolean }
   const clientAgents: Array<{ client?: { integration?: IntegrationRow | null } }> = agent.clientAgents ?? []
   const clientIntegration = clientAgents
     .map((ca) => ca.client?.integration)
-    .find((i): i is IntegrationRow => !!(i?.isConnected && i.accountSid && i.authToken))
+    .find((i): i is IntegrationRow => !!(i?.isConnected && i.phoneNumber))
 
-  const twilioCredentials: { twilioAccountSid?: string; twilioAuthToken?: string; twilioPhoneNumber?: string } = {}
-  if (clientIntegration) {
-    twilioCredentials.twilioAccountSid = clientIntegration.accountSid!
-    twilioCredentials.twilioAuthToken = clientIntegration.authToken!
-    if (clientIntegration.phoneNumber) {
-      twilioCredentials.twilioPhoneNumber = clientIntegration.phoneNumber
-    }
+  const twilioCredentials: { twilioPhoneNumber?: string } = {}
+  if (clientIntegration?.phoneNumber) {
+    twilioCredentials.twilioPhoneNumber = clientIntegration.phoneNumber
   }
 
   const results = await Promise.allSettled(

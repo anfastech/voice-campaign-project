@@ -24,10 +24,7 @@ export interface VoiceCallConfig {
   fromNumber?: string // caller ID (if supported)
   providerAgentId?: string // reuse a persistent provider-side agent
   metadata?: Record<string, string>
-  // Per-client Twilio credentials (looked up from ClientIntegration)
-  twilioAccountSid?: string
-  twilioAuthToken?: string
-  twilioPhoneNumber?: string
+  twilioPhoneNumber?: string // client's assigned outbound caller ID
 }
 
 export interface VoiceCallResult {
@@ -61,6 +58,7 @@ export interface VoiceProviderService {
   createAgent?(config: AgentConfig): Promise<{ providerAgentId: string }>
   updateAgent?(providerAgentId: string, config: Partial<AgentConfig>): Promise<void>
   deleteAgent?(providerAgentId: string): Promise<void>
+  getAgentByName?(name: string): Promise<{ providerAgentId: string } | null>
 }
 
 // Voice options per provider

@@ -103,17 +103,23 @@ export async function syncCampaignCalls(campaignId: string): Promise<{
 
         // Apply status transitions
         if (providerStatus === 'COMPLETED') {
+          // Fetch detailed transcript if not included in call details
+          let transcript = details.transcript ?? null
+          if (!transcript && provider.getTranscript) {
+            transcript = await provider.getTranscript(call.providerCallId).catch(() => null)
+          }
+
           await applyCallOutcome({
             callId: call.id,
             campaignId: call.campaignId,
             contactId: call.contactId,
             newStatus: 'COMPLETED',
             duration: details.durationSeconds ?? null,
-            transcript: details.transcript ?? null,
+            transcript,
             endedAt: details.endedAt ? new Date(details.endedAt) : new Date(),
             recordingAvailable: details.hasAudio === true,
           })
-          if (details.transcript) {
+          if (transcript) {
             generateCallSummary(call.id).catch((err) =>
               console.error('Summary generation failed for call', call.id, err)
             )

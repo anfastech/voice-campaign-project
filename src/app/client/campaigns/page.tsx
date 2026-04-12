@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -637,11 +637,33 @@ export default function ClientCampaignsPage() {
     refetchInterval: 15000,
   })
 
+  const queryClient = useQueryClient()
+
   const campaigns: any[] = Array.isArray(data)
     ? data
     : Array.isArray(data?.campaigns)
     ? data.campaigns
     : []
+
+  // Sync running campaigns with Ultravox to get call status updates
+  const syncRunning = useCallback(async () => {
+    const running = campaigns.filter((c: any) => c.status === 'RUNNING')
+    if (running.length === 0) return
+    await Promise.allSettled(
+      running.map((c: any) =>
+        fetch(`/api/client/campaigns/${c.id}/sync`, { method: 'POST' })
+      )
+    )
+    queryClient.invalidateQueries({ queryKey: ['client-campaigns'] })
+  }, [campaigns, queryClient])
+
+  useEffect(() => {
+    const hasRunning = campaigns.some((c: any) => c.status === 'RUNNING')
+    if (!hasRunning) return
+    syncRunning()
+    const interval = setInterval(syncRunning, 10000)
+    return () => clearInterval(interval)
+  }, [campaigns.length, campaigns.filter((c: any) => c.status === 'RUNNING').length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filtered =
     statusFilter === 'ALL'

@@ -47,7 +47,7 @@ function normalizeStatus(raw: string, endReason?: string): string {
 }
 
 function buildSelectedTools(config: AgentConfig): unknown[] {
-  const tools: unknown[] = [{ builtInTool: 'hangUp' }]
+  const tools: unknown[] = [{ toolName: 'hangUp' }]
 
   // Add a queryCorpus tool per corpus so Ultravox knows which corpus to query
   if (config.knowledge_base && config.knowledge_base.length > 0) {
@@ -104,8 +104,9 @@ export class UltravoxProvider implements VoiceProviderService {
     }
 
     if (config.firstMessage) {
-      callTemplate.firstSpeaker = 'FIRST_SPEAKER_AGENT'
-      callTemplate.initialMessages = [{ role: 'MESSAGE_ROLE_AGENT', text: config.firstMessage }]
+      callTemplate.firstSpeakerSettings = {
+        agent: { text: config.firstMessage },
+      }
     }
 
     const body: Record<string, unknown> = {
@@ -148,6 +149,16 @@ export class UltravoxProvider implements VoiceProviderService {
 
   async deleteAgent(providerAgentId: string): Promise<void> {
     await ultravoxFetch(`/agents/${providerAgentId}`, { method: 'DELETE' })
+  }
+
+  async getAgentByName(name: string): Promise<{ providerAgentId: string } | null> {
+    const sanitized = sanitizeAgentName(name)
+    const data = await ultravoxFetch(`/agents?name=${encodeURIComponent(sanitized)}`)
+    const results = data?.results ?? data
+    if (Array.isArray(results) && results.length > 0) {
+      return { providerAgentId: results[0].agentId }
+    }
+    return null
   }
 
   async createCall(config: VoiceCallConfig): Promise<VoiceCallResult> {

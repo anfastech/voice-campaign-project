@@ -82,7 +82,7 @@ export async function createAgent(userId: string, data: {
       if (agent.useKnowledgeBase && kbCorpusIds.length > 0) {
         effectivePrompt = withKbInstruction(effectivePrompt)
       }
-      const { providerAgentId } = await provider.createAgent({
+      const agentConfig = {
         name: agent.name,
         systemPrompt: effectivePrompt,
         firstMessage: agent.firstMessage || undefined,
@@ -90,7 +90,24 @@ export async function createAgent(userId: string, data: {
         language: agent.language,
         maxDuration: agent.maxDuration,
         knowledge_base: kbCorpusIds.length > 0 ? kbCorpusIds.map(id => ({ type: 'id' as const, id })) : undefined,
-      })
+      }
+
+      let providerAgentId: string
+      try {
+        const result = await provider.createAgent(agentConfig)
+        providerAgentId = result.providerAgentId
+      } catch (createErr) {
+        const msg = createErr instanceof Error ? createErr.message : String(createErr)
+        if (!msg.toLowerCase().includes('already exists') || !provider.getAgentByName) throw createErr
+        // Agent exists on provider under this name; recover by fetching the ID
+        const existing = await provider.getAgentByName(agentConfig.name)
+        if (!existing) throw createErr
+        providerAgentId = existing.providerAgentId
+        if (provider.updateAgent) {
+          await provider.updateAgent(providerAgentId, agentConfig)
+        }
+      }
+
       await prisma.agent.update({
         where: { id: agent.id },
         data: { ultravoxAgentId: providerAgentId },
@@ -239,12 +256,35 @@ export async function syncAgent(id: string) {
   }
 
   if (provider.createAgent) {
-    const { providerAgentId } = await provider.createAgent(agentConfig)
-    await prisma.agent.update({
-      where: { id },
-      data: { ultravoxAgentId: providerAgentId },
-    })
-    return { status: 'created', providerAgentId }
+    try {
+      const { providerAgentId } = await provider.createAgent(agentConfig)
+      await prisma.agent.update({
+        where: { id },
+        data: { ultravoxAgentId: providerAgentId },
+      })
+      return { status: 'created', providerAgentId }
+    } catch (createErr) {
+      const msg = createErr instanceof Error ? createErr.message : String(createErr)
+      if (!msg.toLowerCase().includes('already exists')) throw createErr
+
+      // Agent exists on the provider under this name but we lost the ID.
+      // Look it up by name, store the ID, then update it.
+      if (provider.getAgentByName) {
+        const existing = await provider.getAgentByName(agentConfig.name)
+        if (existing) {
+          await prisma.agent.update({
+            where: { id },
+            data: { ultravoxAgentId: existing.providerAgentId },
+          })
+          if (provider.updateAgent) {
+            await provider.updateAgent(existing.providerAgentId, agentConfig)
+          }
+          return { status: 'recovered', providerAgentId: existing.providerAgentId }
+        }
+      }
+
+      throw createErr
+    }
   }
 
   throw new Error('Provider does not support agent lifecycle')

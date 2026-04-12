@@ -32,14 +32,16 @@ export async function GET(req: NextRequest) {
     prisma.call.count({ where }),
   ])
 
-  // Inline: fetch transcripts from provider for calls missing them
-  const callsToBackfill = calls.filter(
-    (c) => !c.transcript && c.providerCallId && c.status !== 'INITIATED'
+  // Sync non-terminal calls and backfill missing transcripts from Ultravox
+  const callsToSync = calls.filter(
+    (c) => c.providerCallId && (
+      ['INITIATED', 'IN_PROGRESS'].includes(c.status) || !c.transcript
+    )
   )
 
-  if (callsToBackfill.length > 0) {
+  if (callsToSync.length > 0) {
     await Promise.allSettled(
-      callsToBackfill.slice(0, 5).map(async (call) => {
+      callsToSync.slice(0, 5).map(async (call) => {
         try {
           const provider = getProvider(call.agent?.provider || 'ULTRAVOX')
           if (!provider.getCall) return
@@ -47,21 +49,29 @@ export async function GET(req: NextRequest) {
           const details = await provider.getCall(call.providerCallId!)
 
           const updateData: Record<string, unknown> = {}
-          if (details.transcript) updateData.transcript = details.transcript
+
+          // Fetch transcript: try call details first, then messages endpoint
+          let transcript = details.transcript ?? null
+          if (!transcript && !call.transcript && provider.getTranscript) {
+            transcript = await provider.getTranscript(call.providerCallId!).catch(() => null)
+          }
+          if (transcript && !call.transcript) updateData.transcript = transcript
+
           if (details.durationSeconds && !call.duration) updateData.duration = details.durationSeconds
+          if (details.summary && !call.summary) updateData.summary = details.summary
           if (details.hasAudio !== undefined) updateData.recordingAvailable = details.hasAudio
           if (details.endedAt && !call.endedAt) updateData.endedAt = new Date(details.endedAt)
+          if (details.endReason) updateData.errorMessage = details.endReason
           if (details.status && details.status !== 'UNKNOWN' && details.status !== call.status) {
             updateData.status = details.status
           }
 
           if (Object.keys(updateData).length > 0) {
             await prisma.call.update({ where: { id: call.id }, data: updateData })
-            // Update the in-memory call object so the response includes the transcript
             Object.assign(call, updateData)
           }
         } catch (err) {
-          console.error(`Transcript fetch failed for call ${call.id}:`, err instanceof Error ? err.message : err)
+          console.error(`Call sync failed for ${call.id}:`, err instanceof Error ? err.message : err)
         }
       })
     )

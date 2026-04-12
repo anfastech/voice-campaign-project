@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { listAgentTools, createAgentTool } from '@/lib/services/agent-service'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { id } = await params
     const tools = await listAgentTools(id)
     return NextResponse.json({ tools })
@@ -14,6 +18,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { id } = await params
     const body = await req.json()
     const { name, description, parameters, webhookUrl } = body

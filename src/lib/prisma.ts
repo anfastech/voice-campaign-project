@@ -9,9 +9,10 @@ function createPrismaClient(): PrismaClient {
   if (!connectionString || connectionString.includes('user:password@localhost')) {
     console.warn('[prisma] DATABASE_URL not configured — DB queries will fail at runtime')
   }
+  const isLocal = (connectionString || '').includes('127.0.0.1') || (connectionString || '').includes('localhost')
   const pool = new pg.Pool({
     connectionString: connectionString ?? '',
-    ssl: { rejectUnauthorized: false },
+    ...(!isLocal ? { ssl: { rejectUnauthorized: false } } : {}),
     max: 3,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,

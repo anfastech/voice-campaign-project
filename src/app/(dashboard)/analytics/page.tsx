@@ -142,15 +142,6 @@ export default function AnalyticsPage() {
     refetchInterval: 30000,
   })
 
-  // Compute success rate trend from volume data
-  const successTrend = useMemo(() => {
-    if (!volumeData?.data) return []
-    return volumeData.data.map((d: any) => ({
-      date: d.date,
-      successRate: d.total > 0 ? Math.round((d.successful / d.total) * 100) : 0,
-    }))
-  }, [volumeData])
-
   // Compute chart trend from dashboard chart data
   const chartCallsTrend = useMemo(() => {
     if (!dashStats?.period?.trends?.calls) return 0
@@ -277,37 +268,13 @@ export default function AnalyticsPage() {
 
       {/* Charts Row 1: Outcomes + Volume */}
       <div className="grid lg:grid-cols-2 gap-5">
-        <Card className="shadow-none">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Call Outcomes</CardTitle>
-            <CardDescription>Status breakdown</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <OutcomeChart data={Array.isArray(outcomes) ? outcomes : []} />
-          </CardContent>
-        </Card>
-        <Card className="shadow-none">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Call Volume</CardTitle>
-            <CardDescription>Daily breakdown by status</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <VolumeBarChart data={volumeData?.data ?? []} />
-          </CardContent>
-        </Card>
+        <OutcomeChart data={Array.isArray(outcomes) ? outcomes : []} />
+        <VolumeBarChart data={volumeData?.data ?? []} />
       </div>
 
       {/* Charts Row 2: Success Trend + Heatmap */}
       <div className="grid lg:grid-cols-2 gap-5">
-        <Card className="shadow-none">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Success Rate Trend</CardTitle>
-            <CardDescription>Daily success rate over period</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SuccessRateTrend data={successTrend} />
-          </CardContent>
-        </Card>
+        <SuccessRateTrend data={volumeData?.data ?? []} />
         <Card className="shadow-none">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Call Volume Heatmap</CardTitle>

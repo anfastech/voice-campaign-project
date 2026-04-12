@@ -136,7 +136,10 @@ export async function startNextBatch(campaignId: string): Promise<{
     include: {
       agent: true,
       contacts: {
-        where: { status: 'PENDING' },
+        where: {
+          status: 'PENDING',
+          contact: { doNotCall: false },
+        },
         include: { contact: true },
       },
     },

@@ -18,7 +18,10 @@ export default function AgentsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) =>
-      fetch(`/api/agents/${id}`, { method: 'DELETE' }).then((r) => r.json()),
+      fetch(`/api/agents/${id}`, { method: 'DELETE' }).then((r) => {
+        if (!r.ok) throw new Error('Failed to delete agent')
+        return r.json()
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agents'] }),
   })
 

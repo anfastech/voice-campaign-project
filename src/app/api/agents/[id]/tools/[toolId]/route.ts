@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateAgentTool, deleteAgentTool } from '@/lib/services/agent-service'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; toolId: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { toolId } = await params
     const body = await req.json()
     const tool = await updateAgentTool(toolId, body)
@@ -16,6 +20,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string; toolId: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { toolId } = await params
     await deleteAgentTool(toolId)
     return NextResponse.json({ success: true })

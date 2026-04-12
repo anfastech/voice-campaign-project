@@ -192,6 +192,7 @@ export class UltravoxProvider implements VoiceProviderService {
       transcript: data.transcript,
       summary: data.summary,
       recordingUrl: data.recording?.url ?? data.recordingUrl,
+      hasAudio: !!(data.recording?.url ?? data.recordingUrl),
       endedAt: data.ended,
       endReason: data.endReason,
     }
@@ -258,10 +259,44 @@ export class UltravoxProvider implements VoiceProviderService {
     fileBuffer: Buffer,
     fileName: string,
   ): Promise<string> {
-    const base64Content = fileBuffer.toString('base64')
+    // Derive mime type from file extension
+    const ext = fileName.split('.').pop()?.toLowerCase() || ''
+    const mimeMap: Record<string, string> = {
+      pdf: 'application/pdf',
+      txt: 'text/plain',
+      csv: 'text/csv',
+      json: 'application/json',
+      md: 'text/markdown',
+      html: 'text/html',
+      htm: 'text/html',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xls: 'application/vnd.ms-excel',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }
+    const mimeType = mimeMap[ext] || 'application/octet-stream'
+
+    // 1. Get a presigned upload URL from Ultravox
+    const upload = await ultravoxFetch(`/corpora/${corpusId}/uploads`, {
+      method: 'POST',
+      body: JSON.stringify({ mimeType, fileName }),
+    })
+
+    // 2. PUT the raw file bytes to the presigned URL
+    const putRes = await fetch(upload.presignedUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': mimeType },
+      body: new Uint8Array(fileBuffer),
+    })
+    if (!putRes.ok) {
+      const text = await putRes.text().catch(() => putRes.statusText)
+      throw new Error(`Presigned upload failed ${putRes.status}: ${text}`)
+    }
+
+    // 3. Create the corpus source referencing the uploaded document
     const data = await ultravoxFetch(`/corpora/${corpusId}/sources`, {
       method: 'POST',
-      body: JSON.stringify({ name, inlineData: { content: base64Content, fileName } }),
+      body: JSON.stringify({ name, uploadedDocument: { documentId: upload.documentId } }),
     })
     return data.sourceId as string
   }

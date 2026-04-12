@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateAgent } from '@/lib/services/agent-service'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { description, useKnowledgeBase } = await req.json()
     if (!description?.trim()) {
       return NextResponse.json({ error: 'Description is required' }, { status: 400 })

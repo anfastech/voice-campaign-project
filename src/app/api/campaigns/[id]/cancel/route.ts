@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cancelCampaign } from '@/lib/services/campaign-service'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { id } = await params
     const result = await cancelCampaign(id)
     return NextResponse.json(result)

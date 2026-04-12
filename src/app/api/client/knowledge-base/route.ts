@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth-utils'
 import { getClientAgentIds } from '@/lib/services/client-service'
+import { addTextDocument, addUrlDocument } from '@/lib/services/knowledge-base-service'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
@@ -53,17 +54,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Agent not assigned to your account' }, { status: 403 })
     }
 
-    const doc = await prisma.knowledgeBaseDocument.create({
-      data: {
-        name: data.name,
-        type: data.type,
-        content: data.type === 'TEXT' ? data.content : undefined,
-        url: data.type === 'URL' ? data.url : undefined,
-        agentId: data.agentId,
-        userId: user.adminUserId!,
-        clientId: user.id,
-        syncStatus: 'PENDING',
-      },
+    // Resolve the admin userId this client belongs to
+    const client = await prisma.client.findUnique({
+      where: { id: user.id },
+      select: { userId: true },
+    })
+    if (!client) return NextResponse.json({ error: 'Client not found' }, { status: 404 })
+    const adminUserId = client.userId
+
+    let doc
+    if (data.type === 'TEXT') {
+      if (!data.content) return NextResponse.json({ error: 'content is required for TEXT type' }, { status: 400 })
+      doc = await addTextDocument(adminUserId, data.name, data.content, undefined, data.agentId)
+    } else {
+      if (!data.url) return NextResponse.json({ error: 'url is required for URL type' }, { status: 400 })
+      doc = await addUrlDocument(adminUserId, data.name, data.url, undefined, data.agentId)
+    }
+
+    // Tag the document with the client who created it
+    doc = await prisma.knowledgeBaseDocument.update({
+      where: { id: doc.id },
+      data: { clientId: user.id },
     })
 
     return NextResponse.json({ document: doc }, { status: 201 })

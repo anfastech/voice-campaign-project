@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateContactGroup, deleteContactGroup } from '@/lib/services/contact-group-service'
+import { requireAuth } from '@/lib/auth-utils'
 import { z } from 'zod'
 
 const updateSchema = z.object({
@@ -9,6 +10,9 @@ const updateSchema = z.object({
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { id } = await params
     const body = await req.json()
     const data = updateSchema.parse(body)
@@ -25,6 +29,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
+
     const { id } = await params
     await deleteContactGroup(id)
     return NextResponse.json({ success: true })

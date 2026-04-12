@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireAuth } from '@/lib/auth-utils'
+import { deleteDocument } from '@/lib/services/knowledge-base-service'
 import { prisma } from '@/lib/prisma'
 
 export async function DELETE(
@@ -18,7 +19,14 @@ export async function DELETE(
     })
     if (!doc) return NextResponse.json({ error: 'Document not found or not yours' }, { status: 404 })
 
-    await prisma.knowledgeBaseDocument.delete({ where: { id } })
+    // Resolve the admin userId so deleteDocument can find the record
+    const client = await prisma.client.findUnique({
+      where: { id: user.id },
+      select: { userId: true },
+    })
+    if (!client) return NextResponse.json({ error: 'Client not found' }, { status: 404 })
+
+    await deleteDocument(client.userId, id)
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Client KB DELETE error:', error)

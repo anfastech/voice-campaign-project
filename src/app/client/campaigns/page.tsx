@@ -39,7 +39,6 @@ function getNextSlot(): { date: string; time: string } {
   const mins = now.getMinutes()
   const next5 = Math.ceil((mins + 1) / 5) * 5
   now.setMinutes(next5, 0, 0)
-  if (next5 >= 60) now.setHours(now.getHours() + 1, next5 - 60, 0, 0)
   const dd = String(now.getDate()).padStart(2, '0')
   const mm = String(now.getMonth() + 1).padStart(2, '0')
   const yy = String(now.getFullYear()).slice(-2)

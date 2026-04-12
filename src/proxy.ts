@@ -17,10 +17,11 @@ export default async function proxy(req: NextRequest) {
   }
 
   // Check JWT token
+  const isSecure = req.nextUrl.protocol === 'https:'
   const token = await getToken({
     req,
     secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'dev-secret-change-in-production',
-    secureCookie: true,
+    secureCookie: isSecure,
   })
 
   // Login page — redirect to dashboard if already authenticated

@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Search, Trash2, Plus, X, Settings, MessageSquare, BarChart3, Target, CheckCircle } from 'lucide-react'
+import { Trash2, Plus, X, Settings, MessageSquare, BarChart3, Target, CheckCircle } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -45,7 +45,7 @@ export function ConversationSidebar({
             contactId,
             agentId,
             callId,
-            notes: `Converted from conversation — call status: ${status}`,
+            notes: `Converted from conversation, call status: ${status}`,
           }),
         })
         if (res.ok) return res.json()
@@ -72,6 +72,25 @@ export function ConversationSidebar({
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),
   })
+
+  const lastSavedNote = useRef(initialNote || '')
+  const noteMutation = useMutation({
+    mutationFn: async (value: string) => {
+      await fetch(`/api/calls/${callId}/note`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note: value }),
+      })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['conversations'] }),
+  })
+
+  const saveNote = () => {
+    if (note !== lastSavedNote.current) {
+      lastSavedNote.current = note
+      noteMutation.mutate(note)
+    }
+  }
 
   const addTag = () => {
     const tag = newTag.trim()
@@ -118,90 +137,108 @@ export function ConversationSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-5">
-        <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-          <Input placeholder="Search" className="pl-8 h-9 text-sm" />
-        </div>
-
-        <Separator />
-
-        <div>
-          <span className="text-sm font-medium text-foreground">Actions</span>
-          <div className="flex flex-col gap-2 mt-2">
-            {contactId && (
-              leadConverted ? (
-                <Button variant="outline" size="sm" className="justify-start gap-2 text-emerald-600 border-emerald-200" disabled>
-                  <CheckCircle className="h-3.5 w-3.5" />
-                  Converted to Lead
+        {activeTab === 'settings' && (
+          <>
+            <div>
+              <span className="text-sm font-medium text-foreground">Actions</span>
+              <div className="flex flex-col gap-2 mt-2">
+                {contactId && (
+                  leadConverted ? (
+                    <Button variant="outline" size="sm" className="justify-start gap-2 text-emerald-600 border-emerald-200" disabled>
+                      <CheckCircle className="h-3.5 w-3.5" />
+                      Converted to Lead
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-start gap-2"
+                      onClick={() => convertToLeadMutation.mutate()}
+                      disabled={convertToLeadMutation.isPending}
+                    >
+                      <Target className="h-3.5 w-3.5" />
+                      {convertToLeadMutation.isPending ? 'Converting...' : 'Convert to Lead'}
+                    </Button>
+                  )
+                )}
+                <Button variant="ghost" size="sm" className="justify-start gap-2 text-muted-foreground">
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
                 </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-start gap-2"
-                  onClick={() => convertToLeadMutation.mutate()}
-                  disabled={convertToLeadMutation.isPending}
-                >
-                  <Target className="h-3.5 w-3.5" />
-                  {convertToLeadMutation.isPending ? 'Converting...' : 'Convert to Lead'}
+              </div>
+            </div>
+
+            <Separator />
+
+            <div>
+              <span className="text-sm font-medium text-foreground">Tags</span>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="gap-1">
+                    {tag}
+                    <button onClick={() => removeTag(tag)} className="hover:opacity-60">
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <Input
+                  value={newTag}
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && addTag()}
+                  placeholder="Add tag..."
+                  className="h-8 text-xs"
+                />
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={addTag} disabled={!newTag.trim()}>
+                  <Plus className="h-3.5 w-3.5" />
                 </Button>
-              )
-            )}
-            <Button variant="ghost" size="sm" className="justify-start gap-2 text-muted-foreground">
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </Button>
-          </div>
-        </div>
+              </div>
+            </div>
 
-        <Separator />
+            <Separator />
 
-        <div>
-          <span className="text-sm font-medium text-foreground">Tags</span>
-          <div className="flex flex-wrap gap-1.5 mt-2">
-            {tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="gap-1">
-                {tag}
-                <button onClick={() => removeTag(tag)} className="hover:opacity-60">
-                  <X className="w-2.5 h-2.5" />
-                </button>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-medium text-foreground">Reason Call Ended</span>
+              <Badge variant="outline" className="text-xs">
+                {endReason}
               </Badge>
-            ))}
+            </div>
+
+            <Separator />
+
+            <div>
+              <span className="text-sm font-medium text-foreground">Note</span>
+              <Textarea
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onBlur={saveNote}
+                placeholder="Leave a note..."
+                className="mt-2 text-sm min-h-[80px]"
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === 'transcript' && (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <MessageSquare className="h-8 w-8 text-muted-foreground/30 mb-3" />
+            <p className="text-sm font-medium text-foreground">Transcript</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Transcript view coming soon.
+            </p>
           </div>
-          <div className="flex items-center gap-2 mt-2">
-            <Input
-              value={newTag}
-              onChange={(e) => setNewTag(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addTag()}
-              placeholder="Add tag..."
-              className="h-8 text-xs"
-            />
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={addTag} disabled={!newTag.trim()}>
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
+        )}
+
+        {activeTab === 'analytics' && (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <BarChart3 className="h-8 w-8 text-muted-foreground/30 mb-3" />
+            <p className="text-sm font-medium text-foreground">Analytics</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Call analytics coming soon.
+            </p>
           </div>
-        </div>
-
-        <Separator />
-
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">Reason Call Ended</span>
-          <Badge variant="outline" className="text-xs">
-            {endReason}
-          </Badge>
-        </div>
-
-        <Separator />
-
-        <div>
-          <span className="text-sm font-medium text-foreground">Note</span>
-          <Textarea
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Leave a note..."
-            className="mt-2 text-sm min-h-[80px]"
-          />
-        </div>
+        )}
       </div>
     </div>
   )

@@ -4,9 +4,10 @@ import pg from 'pg'
 import bcrypt from 'bcryptjs'
 import 'dotenv/config'
 
+const isLocalhost = (process.env.DATABASE_URL || '').includes('127.0.0.1') || (process.env.DATABASE_URL || '').includes('localhost')
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL!,
-  ssl: { rejectUnauthorized: false },
+  ...(!isLocalhost ? { ssl: { rejectUnauthorized: false } } : {}),
 })
 const adapter = new PrismaPg(pool)
 const prisma = new PrismaClient({ adapter })

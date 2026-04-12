@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function GET() {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000)
 
     const [activeCalls, recentCalls, runningCampaigns, queuedContacts] = await Promise.all([

@@ -7,9 +7,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
 
+    const userId = user.adminUserId || user.id
     const { id } = await params
-    const campaign = await prisma.campaign.findUnique({
-      where: { id },
+    const campaign = await prisma.campaign.findFirst({
+      where: { id, userId },
       include: { contacts: { select: { contactId: true } } },
     })
     if (!campaign) {

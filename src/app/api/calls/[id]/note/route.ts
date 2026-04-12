@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateCallMetadata } from '@/lib/services/call-service'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const { id } = await params
     const { note } = await req.json()
     if (typeof note !== 'string') {

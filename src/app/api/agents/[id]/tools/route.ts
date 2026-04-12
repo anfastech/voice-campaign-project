@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { listAgentTools, createAgentTool } from '@/lib/services/agent-service'
 import { requireAuth } from '@/lib/auth-utils'
+import { prisma } from '@/lib/prisma'
+
+async function verifyAgentOwnership(id: string, userId: string) {
+  return prisma.agent.findFirst({ where: { id, userId }, select: { id: true } })
+}
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
+    const userId = user.adminUserId || user.id
 
     const { id } = await params
+    if (!await verifyAgentOwnership(id, userId)) {
+      return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
+    }
     const tools = await listAgentTools(id)
     return NextResponse.json({ tools })
   } catch (error) {
@@ -20,8 +29,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
+    const userId = user.adminUserId || user.id
 
     const { id } = await params
+    if (!await verifyAgentOwnership(id, userId)) {
+      return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
+    }
     const body = await req.json()
     const { name, description, parameters, webhookUrl } = body
 

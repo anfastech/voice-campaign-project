@@ -7,9 +7,10 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
 
+    const userId = user.adminUserId || user.id
     const { id } = await params
     const agent = await prisma.agent.findUnique({ where: { id } })
-    if (!agent) {
+    if (!agent || agent.userId !== userId) {
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
     }
 

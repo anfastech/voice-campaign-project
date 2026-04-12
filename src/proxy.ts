@@ -20,7 +20,7 @@ export default async function proxy(req: NextRequest) {
   const isSecure = req.nextUrl.protocol === 'https:'
   const token = await getToken({
     req,
-    secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'dev-secret-change-in-production',
+    secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
     secureCookie: isSecure,
   })
 
@@ -58,7 +58,7 @@ export default async function proxy(req: NextRequest) {
   // Client trying to access admin routes
   if (role === 'client' && !pathname.startsWith('/client') && !pathname.startsWith('/api/client') && !pathname.startsWith('/api/auth')) {
     if (pathname.startsWith('/api/')) {
-      return NextResponse.next()
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
     return NextResponse.redirect(new URL('/client/dashboard', req.url))
   }

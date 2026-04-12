@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { updateAgentTool, deleteAgentTool } from '@/lib/services/agent-service'
 import { requireAuth } from '@/lib/auth-utils'
+import { prisma } from '@/lib/prisma'
+
+async function verifyAgentOwnership(agentId: string, userId: string) {
+  return prisma.agent.findFirst({ where: { id: agentId, userId }, select: { id: true } })
+}
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string; toolId: string }> }) {
   try {
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
+    const userId = user.adminUserId || user.id
 
-    const { toolId } = await params
+    const { id, toolId } = await params
+    if (!await verifyAgentOwnership(id, userId)) {
+      return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
+    }
     const body = await req.json()
     const tool = await updateAgentTool(toolId, body)
     return NextResponse.json({ tool })
@@ -22,8 +31,12 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   try {
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
+    const userId = user.adminUserId || user.id
 
-    const { toolId } = await params
+    const { id, toolId } = await params
+    if (!await verifyAgentOwnership(id, userId)) {
+      return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
+    }
     await deleteAgentTool(toolId)
     return NextResponse.json({ success: true })
   } catch (error) {

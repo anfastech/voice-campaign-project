@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function GET() {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const apiKey = process.env.ULTRAVOX_API_KEY
     if (!apiKey) {
       return NextResponse.json({ error: 'Ultravox API key not configured' }, { status: 500 })

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { addContactsToGroup, removeContactsFromGroup } from '@/lib/services/contact-group-service'
+import { requireAuth } from '@/lib/auth-utils'
 import { z } from 'zod'
 
 const membersSchema = z.object({
@@ -8,6 +9,8 @@ const membersSchema = z.object({
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const { id } = await params
     const body = await req.json()
     const { contactIds } = membersSchema.parse(body)
@@ -24,6 +27,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const { id } = await params
     const body = await req.json()
     const { contactIds } = membersSchema.parse(body)

@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { listCalls } from '@/lib/services/call-service'
 import { prisma } from '@/lib/prisma'
 import { getProvider } from '@/lib/providers'
+import { requireAuth } from '@/lib/auth-utils'
 
 export async function GET(req: NextRequest) {
   try {
+    const user = await requireAuth()
+    if (user instanceof NextResponse) return user
     const { searchParams } = new URL(req.url)
     const result = await listCalls({
       campaignId: searchParams.get('campaignId') || undefined,

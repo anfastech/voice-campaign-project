@@ -7,11 +7,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const user = await requireAuth()
     if (user instanceof NextResponse) return user
 
+    const userId = user.adminUserId || user.id
     const { id } = await params
 
     const [campaign, contacts, calls] = await Promise.all([
-      prisma.campaign.findUnique({
-        where: { id },
+      prisma.campaign.findFirst({
+        where: { id, userId },
         select: { status: true },
       }),
       prisma.campaignContact.findMany({

@@ -12,10 +12,19 @@ interface Message {
 function parseTranscript(transcript: string | null): Message[] {
   if (!transcript) return []
   return transcript.split('\n').filter(Boolean).map((line) => {
+    // Ultravox format: MESSAGE_ROLE_AGENT: text / MESSAGE_ROLE_USER: text
+    const uvMatch = line.match(/^MESSAGE_ROLE_(AGENT|USER):\s*(.+)$/i)
+    if (uvMatch) {
+      const text = uvMatch[2].trim()
+      // Filter out internal Ultravox system messages
+      if (/^\(New Call\)/i.test(text)) return null
+      return { role: uvMatch[1].toLowerCase() === 'agent' ? 'agent' as const : 'user' as const, text }
+    }
+    // Simple format: agent: text / user: text
     const match = line.match(/^(agent|user):\s*(.+)$/i)
     if (match) return { role: match[1].toLowerCase() as 'agent' | 'user', text: match[2] }
     return { role: 'agent' as const, text: line }
-  })
+  }).filter((m): m is Message => m !== null)
 }
 
 export { parseTranscript }

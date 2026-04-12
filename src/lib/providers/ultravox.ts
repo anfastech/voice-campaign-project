@@ -223,6 +223,21 @@ export class UltravoxProvider implements VoiceProviderService {
 
   async getCall(callId: string): Promise<VoiceCallDetails> {
     const data = await ultravoxFetch(`/calls/${callId}`)
+
+    // Ultravox serves recordings at /calls/{id}/recording even when
+    // the call details `recording` field is null. Check via HEAD.
+    let hasAudio = !!(data.recording?.url ?? data.recordingUrl)
+    if (!hasAudio && data.ended) {
+      try {
+        const recRes = await fetch(`${BASE_URL}/calls/${callId}/recording`, {
+          method: 'HEAD',
+          headers: { 'X-API-Key': process.env.ULTRAVOX_API_KEY || '' },
+          redirect: 'manual',
+        })
+        hasAudio = recRes.status === 302 || recRes.status === 200
+      } catch { /* ignore */ }
+    }
+
     return {
       providerCallId: data.callId,
       status: normalizeStatus(data.status || 'ended', data.endReason),
@@ -231,7 +246,7 @@ export class UltravoxProvider implements VoiceProviderService {
       transcript: data.transcript,
       summary: data.summary,
       recordingUrl: data.recording?.url ?? data.recordingUrl,
-      hasAudio: !!(data.recording?.url ?? data.recordingUrl),
+      hasAudio,
       endedAt: data.ended,
       endReason: data.endReason,
     }

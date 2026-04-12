@@ -27,34 +27,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       })
     }
 
-    // If we have a stored recording URL, proxy it
+    const callId = call.ultravoxCallId || call.providerCallId
+    const baseUrl = process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'
+    const apiKey = process.env.ULTRAVOX_API_KEY || ''
+
+    // Try stored URL first, then Ultravox /recording endpoint (serves audio directly via redirect)
     let recordingUrl = call.recordingUrl
 
-    // If no stored URL, fetch from Ultravox API
     if (!recordingUrl) {
-      const callId = call.ultravoxCallId || call.providerCallId
-      const baseUrl = process.env.ULTRAVOX_BASE_URL || 'https://api.ultravox.ai/api'
-      const apiKey = process.env.ULTRAVOX_API_KEY || ''
-
-      const detailRes = await fetch(`${baseUrl}/calls/${callId}`, {
-        headers: { 'X-API-Key': apiKey },
-      })
-
-      if (detailRes.ok) {
-        const details = await detailRes.json()
-        recordingUrl = details.recording?.url || details.recordingUrl
-      }
-    }
-
-    if (!recordingUrl) {
-      return new Response(JSON.stringify({ error: 'Recording URL not available' }), {
-        status: 404,
-        headers: { 'Content-Type': 'application/json' },
-      })
+      // Ultravox serves recordings at /calls/{id}/recording with a 302 redirect
+      recordingUrl = `${baseUrl}/calls/${callId}/recording`
     }
 
     // Proxy the audio from the recording URL
-    const audioResponse = await fetch(recordingUrl)
+    const audioResponse = await fetch(recordingUrl, {
+      headers: { 'X-API-Key': apiKey },
+      redirect: 'follow',
+    })
     if (!audioResponse.ok) {
       return new Response(JSON.stringify({ error: 'Failed to fetch recording' }), {
         status: 502,

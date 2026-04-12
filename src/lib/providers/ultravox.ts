@@ -100,6 +100,7 @@ export class UltravoxProvider implements VoiceProviderService {
       languageHint: config.language || 'en',
       maxDuration: `${duration}s`,
       initialOutputMedium: 'MESSAGE_MEDIUM_VOICE',
+      recordingEnabled: true,
       selectedTools: buildSelectedTools(config),
     }
 
@@ -137,7 +138,10 @@ export class UltravoxProvider implements VoiceProviderService {
       callTemplate.selectedTools = buildSelectedTools(config as AgentConfig)
     }
 
+    // Always ensure recording is on and language is English
     if (Object.keys(callTemplate).length > 0) {
+      callTemplate.recordingEnabled = true
+      callTemplate.languageHint = callTemplate.languageHint || 'en'
       body.callTemplate = callTemplate
     }
 
@@ -169,6 +173,8 @@ export class UltravoxProvider implements VoiceProviderService {
       body.voice = config.voice || 'Mark'
       body.temperature = config.temperature ?? 0.7
       body.maxDuration = `${Math.max(config.maxDuration || 300, 120)}s`
+      body.languageHint = 'en'
+      body.recordingEnabled = true
       body.model = 'fixie-ai/ultravox-70B'
     }
 

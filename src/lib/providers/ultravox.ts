@@ -176,6 +176,7 @@ export class UltravoxProvider implements VoiceProviderService {
       body.languageHint = 'en'
       body.recordingEnabled = true
       body.model = 'fixie-ai/ultravox-70B'
+      body.selectedTools = [{ toolName: 'hangUp' }]
     }
 
     if (config.metadata) {

@@ -72,8 +72,13 @@ export async function createCampaign(userId: string, data: {
     },
   })
 
-  // Auto-start: kick off the first batch of calls
+  // Auto-start: sync agent to provider, then kick off the first batch
   if (data.autoStart) {
+    try {
+      await syncAgent(campaign.agentId)
+    } catch (err) {
+      console.error('Pre-start agent sync failed:', err instanceof Error ? err.message : err)
+    }
     try {
       await startNextBatch(campaign.id)
     } catch (err) {

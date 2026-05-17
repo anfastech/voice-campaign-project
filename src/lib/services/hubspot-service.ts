@@ -351,12 +351,12 @@ function pickPhone(c: HubspotContact): string | null {
   return raw.trim()
 }
 
-function maskToken(token: string): string {
+export function maskToken(token: string): string {
   if (token.length <= 6) return '•'.repeat(token.length)
   return `${token.slice(0, 4)}${'•'.repeat(Math.max(0, token.length - 8))}${token.slice(-4)}`
 }
 
-function renderNoteBody(input: {
+export function renderNoteBody(input: {
   callStatus: string
   duration: number | null
   cost: number | null

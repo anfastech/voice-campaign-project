@@ -2,7 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2026-05-18] HubSpot Per-Client + Admin Console
+## [2026-05-18] HubSpot Tests + Per-Client + Admin Console
+
+### Added
+- First test suite in the repo (`src/lib/integrations/hubspot.test.ts`, `src/lib/services/hubspot-service.test.ts`) — 33 tests covering the HubSpot REST client and service routing logic
+- Coverage: `hubspot.ts` REST client 97% lines, `hubspot-service.ts` push/render helpers fully covered (CRUD functions untested for now — thin Prisma wrappers)
+
+### Changed
 
 ### Changed (breaking, no data loss — table was empty)
 - HubSpot integration is now **per-client**, not per-admin. Each `Client` can connect their own HubSpot portal. Admin manages every client's connection from one page.

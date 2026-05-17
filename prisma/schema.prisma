@@ -55,6 +55,7 @@ model User {
   leads                  Lead[]
   customMenuItems        CustomMenuItem[]
   topics                 Topic[]
+  hubspotIntegration     HubspotIntegration?
 }
 
 model Agent {
@@ -110,6 +111,7 @@ model Contact {
   tags             String[]
   customFields     Json?
   doNotCall        Boolean           @default(false)
+  hubspotContactId String?
   userId           String
   user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   calls            Call[]
@@ -123,6 +125,7 @@ model Contact {
   @@unique([userId, phoneNumber])
   @@index([userId])
   @@index([doNotCall])
+  @@index([hubspotContactId])
 }
 
 model Campaign {
@@ -403,6 +406,20 @@ model BrandingSettings {
   twilioAccountSid String?
   twilioAuthToken  String?
   updatedAt        DateTime @updatedAt
+}
+
+model HubspotIntegration {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken   String   @db.Text
+  portalId      String?
+  hubDomain     String?
+  scopes        String[]
+  isConnected   Boolean  @default(true)
+  lastSyncedAt  DateTime?
+  connectedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model ClientIntegration {

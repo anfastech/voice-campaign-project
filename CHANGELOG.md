@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-05-17] HubSpot Integration
+
+### Added
+- HubSpot integration at the admin user level using Private App access tokens
+- `HubspotIntegration` Prisma model (1:1 with `User`) storing token, portalId, hubDomain, scopes, last sync timestamp
+- `hubspotContactId` field on `Contact` model + index, populated on import and via on-the-fly phone lookup
+- HubSpot REST client `src/lib/integrations/hubspot.ts`: token verification, paginated contact iteration, phone search, Note engagement creation (Note → Contact association type 202)
+- Service layer `src/lib/services/hubspot-service.ts`: `connect`, `disconnect`, `getIntegration`, `importContacts`, `pushCallEngagement`
+- Admin API routes:
+  - `GET/PUT/DELETE /api/integrations/hubspot` (connect with verified token, disconnect, get masked status)
+  - `POST /api/integrations/hubspot/import` (paginated import, default cap 2000 records, max 10000)
+- Imported contacts upserted by `(userId, phoneNumber)`, tagged `hubspot`, auto-added to a "HubSpot" contact group for easy targeting in campaigns
+- Best-effort push to HubSpot on every COMPLETED/FAILED/NO_ANSWER call: creates a Note on the matching contact with call status, agent, campaign, duration, cost, summary, and (truncated) transcript
+- HubSpot status card in `/settings` (`src/components/integrations/HubspotCard.tsx`): connect form with token visibility toggle, connection status with portal link, last-sync timestamp, "Import contacts" button, "Disconnect" button
+- HubSpot connection status surfaced in `/api/settings` integrations feed and as an `IntegrationCard` on the settings page
+
+### Migration
+- `prisma/migrations/20260517120000_add_hubspot_integration` — adds `HubspotIntegration` table and `Contact.hubspotContactId` column + index
+
 ## [2026-04-13] Waveform Audio Player, Per-Message Playback, Recording Fixes
 
 ### Added

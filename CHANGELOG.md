@@ -2,21 +2,36 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2026-05-17] HubSpot Integration
+## [2026-05-18] HubSpot Per-Client + Admin Console
+
+### Changed (breaking, no data loss — table was empty)
+- HubSpot integration is now **per-client**, not per-admin. Each `Client` can connect their own HubSpot portal. Admin manages every client's connection from one page.
+- `HubspotIntegration.userId` → `clientId` (unique, FK to `Client`)
+- `pushCallEngagement` now routes to the correct client's HubSpot based on `Contact.hubspotClientId`
 
 ### Added
-- HubSpot integration at the admin user level using Private App access tokens
-- `HubspotIntegration` Prisma model (1:1 with `User`) storing token, portalId, hubDomain, scopes, last sync timestamp
-- `hubspotContactId` field on `Contact` model + index, populated on import and via on-the-fly phone lookup
+- `Contact.hubspotClientId` column + index — tags each imported contact with the client whose HubSpot it came from
+- Admin overview API `GET /api/admin/hubspot` — returns every client (owned by the admin) with HubSpot status, portalId, last-sync timestamp, imported-contact count, plus summary tiles
+- Per-client API routes (admin-only): `GET/PUT/DELETE /api/clients/[id]/hubspot` and `POST /api/clients/[id]/hubspot/import`
+- Admin page at `/integrations/hubspot` — single console listing every client with expandable rows for connect / import / disconnect; summary tiles for total clients, connected count, and total imported contacts
+- Sidebar entry "HubSpot" under admin items, linking to the new page
+- Imported contacts now grouped per client (`HubSpot · <client name>`) instead of a single shared group
+
+### Removed
+- `/api/integrations/hubspot` and `/api/integrations/hubspot/import` (replaced by per-client routes)
+- HubSpot card on `/settings` (moved to its own page)
+- `src/components/integrations/HubspotCard.tsx` (functionality folded into the new admin page)
+
+### Migration
+- `prisma/migrations/20260518120000_hubspot_per_client` — drops `HubspotIntegration.userId`, adds `clientId` (unique + FK), adds `Contact.hubspotClientId` column + index
+
+## [2026-05-17] HubSpot Integration (superseded by 2026-05-18)
+
+### Added
+- Initial HubSpot integration at the admin user level (later refactored to per-client)
 - HubSpot REST client `src/lib/integrations/hubspot.ts`: token verification, paginated contact iteration, phone search, Note engagement creation (Note → Contact association type 202)
-- Service layer `src/lib/services/hubspot-service.ts`: `connect`, `disconnect`, `getIntegration`, `importContacts`, `pushCallEngagement`
-- Admin API routes:
-  - `GET/PUT/DELETE /api/integrations/hubspot` (connect with verified token, disconnect, get masked status)
-  - `POST /api/integrations/hubspot/import` (paginated import, default cap 2000 records, max 10000)
-- Imported contacts upserted by `(userId, phoneNumber)`, tagged `hubspot`, auto-added to a "HubSpot" contact group for easy targeting in campaigns
-- Best-effort push to HubSpot on every COMPLETED/FAILED/NO_ANSWER call: creates a Note on the matching contact with call status, agent, campaign, duration, cost, summary, and (truncated) transcript
-- HubSpot status card in `/settings` (`src/components/integrations/HubspotCard.tsx`): connect form with token visibility toggle, connection status with portal link, last-sync timestamp, "Import contacts" button, "Disconnect" button
-- HubSpot connection status surfaced in `/api/settings` integrations feed and as an `IntegrationCard` on the settings page
+- Service layer `src/lib/services/hubspot-service.ts` with `connect`, `disconnect`, `getIntegration`, `importContacts`, `pushCallEngagement`
+- Best-effort push to HubSpot on every COMPLETED/FAILED/NO_ANSWER call: Note containing call status, agent, campaign, duration, cost, summary, and (truncated) transcript
 
 ### Migration
 - `prisma/migrations/20260517120000_add_hubspot_integration` — adds `HubspotIntegration` table and `Contact.hubspotContactId` column + index

@@ -25,16 +25,10 @@ export async function GET() {
       }
     } catch { /* Ultravox unreachable */ }
 
-    const hubspot = await prisma.hubspotIntegration.findUnique({
-      where: { userId },
-      select: { isConnected: true },
-    })
-
     const integrations = {
       voiceEngine: { connected: Boolean(process.env.ULTRAVOX_API_KEY) },
       aiModel: { connected: Boolean(process.env.ANTHROPIC_API_KEY) },
       telephony: twilioConfig,
-      hubspot: { connected: hubspot?.isConnected ?? false },
     }
 
     return NextResponse.json({

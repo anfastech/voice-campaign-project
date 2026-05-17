@@ -5,9 +5,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Activity, Webhook, Shield, CheckCircle2, XCircle,
   Moon, Sun, Globe, Save, Loader2, Eye, EyeOff,
-  Volume2, Bot, Phone, Trash2, Plug,
+  Volume2, Bot, Phone, Trash2,
 } from 'lucide-react'
-import { HubspotCard } from '@/components/integrations/HubspotCard'
 import type { LucideIcon } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
@@ -140,25 +139,11 @@ export default function SettingsPage() {
           <h2 className="text-base font-bold text-foreground">Integrations</h2>
           <p className="text-sm text-muted-foreground mt-0.5">Status of connected services</p>
         </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid sm:grid-cols-3 gap-4">
           <IntegrationCard name="Voice Engine" icon={Volume2} connected={integrations.voiceEngine?.connected ?? false} />
           <IntegrationCard name="AI Model" icon={Bot} connected={integrations.aiModel?.connected ?? false} />
           <IntegrationCard name="Telephony" icon={Phone} connected={integrations.telephony?.connected ?? false} />
-          <IntegrationCard name="HubSpot" icon={Plug} connected={integrations.hubspot?.connected ?? false} />
         </div>
-      </section>
-
-      <Separator />
-
-      {/* HubSpot */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-base font-bold text-foreground">HubSpot</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Import contacts from HubSpot and log every call back as a note on the matching contact.
-          </p>
-        </div>
-        <HubspotCard />
       </section>
 
       <Separator />

@@ -9,16 +9,41 @@ import {
 } from '@/lib/integrations/hubspot'
 
 // ---------------------------------------------------------------------------
-// Connection management
+// Authorization helper — admin owns clients; verify before mutating.
 // ---------------------------------------------------------------------------
 
-export async function getIntegration(userId: string) {
+async function assertAdminOwnsClient(adminUserId: string, clientId: string) {
+  const client = await prisma.client.findFirst({
+    where: { id: clientId, userId: adminUserId },
+    select: { id: true },
+  })
+  if (!client) throw new Error('Client not found')
+}
+
+// ---------------------------------------------------------------------------
+// Connection management (per client)
+// ---------------------------------------------------------------------------
+
+export interface HubspotStatus {
+  id: string
+  clientId: string
+  isConnected: boolean
+  portalId: string | null
+  hubDomain: string | null
+  scopes: string[]
+  connectedAt: Date
+  lastSyncedAt: Date | null
+  tokenMasked: string
+}
+
+export async function getIntegration(clientId: string): Promise<HubspotStatus | null> {
   const integration = await prisma.hubspotIntegration.findUnique({
-    where: { userId },
+    where: { clientId },
   })
   if (!integration) return null
   return {
     id: integration.id,
+    clientId: integration.clientId,
     isConnected: integration.isConnected,
     portalId: integration.portalId,
     hubDomain: integration.hubDomain,
@@ -29,7 +54,9 @@ export async function getIntegration(userId: string) {
   }
 }
 
-export async function connect(userId: string, accessToken: string) {
+export async function connect(adminUserId: string, clientId: string, accessToken: string) {
+  await assertAdminOwnsClient(adminUserId, clientId)
+
   const token = accessToken.trim()
   if (!token) throw new Error('Access token is required')
 
@@ -44,9 +71,9 @@ export async function connect(userId: string, accessToken: string) {
   }
 
   await prisma.hubspotIntegration.upsert({
-    where: { userId },
+    where: { clientId },
     create: {
-      userId,
+      clientId,
       accessToken: token,
       portalId: String(info.hubId),
       hubDomain: info.hubDomain,
@@ -63,27 +90,96 @@ export async function connect(userId: string, accessToken: string) {
     },
   })
 
-  return getIntegration(userId)
+  return getIntegration(clientId)
 }
 
-export async function disconnect(userId: string) {
-  await prisma.hubspotIntegration.deleteMany({ where: { userId } })
+export async function disconnect(adminUserId: string, clientId: string) {
+  await assertAdminOwnsClient(adminUserId, clientId)
+  await prisma.hubspotIntegration.deleteMany({ where: { clientId } })
+}
+
+/**
+ * List every client owned by the admin with its HubSpot status (+contact count).
+ * Powers the single admin page that shows all clients in one view.
+ */
+export async function listClientsWithStatus(adminUserId: string) {
+  const clients = await prisma.client.findMany({
+    where: { userId: adminUserId },
+    select: {
+      id: true,
+      name: true,
+      companyName: true,
+      email: true,
+      isActive: true,
+      hubspotIntegration: {
+        select: {
+          isConnected: true,
+          portalId: true,
+          hubDomain: true,
+          lastSyncedAt: true,
+          connectedAt: true,
+          accessToken: true,
+          scopes: true,
+        },
+      },
+    },
+    orderBy: { name: 'asc' },
+  })
+
+  // Contact counts per client in one round-trip
+  const counts = await prisma.contact.groupBy({
+    by: ['hubspotClientId'],
+    where: { hubspotClientId: { in: clients.map((c) => c.id) } },
+    _count: { _all: true },
+  })
+  const countByClient = new Map<string, number>()
+  for (const row of counts) {
+    if (row.hubspotClientId) countByClient.set(row.hubspotClientId, row._count._all)
+  }
+
+  return clients.map((c) => ({
+    id: c.id,
+    name: c.name,
+    companyName: c.companyName,
+    email: c.email,
+    isActive: c.isActive,
+    hubspot: c.hubspotIntegration
+      ? {
+          isConnected: c.hubspotIntegration.isConnected,
+          portalId: c.hubspotIntegration.portalId,
+          hubDomain: c.hubspotIntegration.hubDomain,
+          lastSyncedAt: c.hubspotIntegration.lastSyncedAt,
+          connectedAt: c.hubspotIntegration.connectedAt,
+          scopes: c.hubspotIntegration.scopes,
+          tokenMasked: maskToken(c.hubspotIntegration.accessToken),
+        }
+      : null,
+    contactCount: countByClient.get(c.id) ?? 0,
+  }))
 }
 
 // ---------------------------------------------------------------------------
-// Contact import
+// Contact import (per client)
 // ---------------------------------------------------------------------------
 
 export async function importContacts(
-  userId: string,
+  adminUserId: string,
+  clientId: string,
   opts: { maxRecords?: number } = {},
 ): Promise<{ imported: number; updated: number; skipped: number; total: number; groupId?: string }> {
+  await assertAdminOwnsClient(adminUserId, clientId)
+
   const integration = await prisma.hubspotIntegration.findUnique({
-    where: { userId },
+    where: { clientId },
   })
   if (!integration?.isConnected) {
-    throw new Error('HubSpot is not connected')
+    throw new Error('HubSpot is not connected for this client')
   }
+
+  const client = await prisma.client.findUnique({
+    where: { id: clientId },
+    select: { name: true },
+  })
 
   let imported = 0
   let updated = 0
@@ -99,26 +195,28 @@ export async function importContacts(
       continue
     }
 
-    const name = [c.properties.firstname, c.properties.lastname]
-      .filter(Boolean)
-      .join(' ')
-      .trim() || null
+    const name =
+      [c.properties.firstname, c.properties.lastname]
+        .filter(Boolean)
+        .join(' ')
+        .trim() || null
 
     const result = await prisma.contact.upsert({
-      where: { userId_phoneNumber: { userId, phoneNumber: phone } },
+      where: { userId_phoneNumber: { userId: adminUserId, phoneNumber: phone } },
       create: {
-        userId,
+        userId: adminUserId,
         phoneNumber: phone,
         name: name ?? undefined,
         email: c.properties.email ?? undefined,
         hubspotContactId: c.id,
+        hubspotClientId: clientId,
         tags: ['hubspot'],
       },
       update: {
-        // Only patch fields HubSpot is authoritative for; keep existing tags
         name: name ?? undefined,
         email: c.properties.email ?? undefined,
         hubspotContactId: c.id,
+        hubspotClientId: clientId,
       },
       select: { id: true, createdAt: true, updatedAt: true },
     })
@@ -131,15 +229,16 @@ export async function importContacts(
     importedIds.push(result.id)
   }
 
-  // Group all imported contacts for easy targeting in campaigns
+  // Per-client group so the admin can target this client's HubSpot contacts in campaigns
   let groupId: string | undefined
   if (importedIds.length > 0) {
+    const groupName = client?.name ? `HubSpot · ${client.name}` : `HubSpot · ${clientId}`
     const group = await prisma.contactGroup.upsert({
-      where: { userId_name: { userId, name: 'HubSpot' } },
+      where: { userId_name: { userId: adminUserId, name: groupName } },
       create: {
-        userId,
-        name: 'HubSpot',
-        description: 'Contacts imported from HubSpot',
+        userId: adminUserId,
+        name: groupName,
+        description: `Imported from HubSpot for client ${client?.name ?? clientId}`,
       },
       update: {},
     })
@@ -151,7 +250,7 @@ export async function importContacts(
   }
 
   await prisma.hubspotIntegration.update({
-    where: { userId },
+    where: { clientId },
     data: { lastSyncedAt: new Date() },
   })
 
@@ -159,13 +258,12 @@ export async function importContacts(
 }
 
 // ---------------------------------------------------------------------------
-// Push call outcome back to HubSpot as a Note engagement
+// Push call outcome back to the right client's HubSpot.
 // ---------------------------------------------------------------------------
 
 /**
- * Best-effort push of a completed call's outcome to HubSpot. Resolves to
- * `{ pushed: false, reason }` instead of throwing for expected misses
- * (no integration, no HubSpot contact match, etc.).
+ * Best-effort push. Resolves to `{ pushed: false, reason }` instead of throwing
+ * for expected misses (contact not from any client's HubSpot, not connected, etc.).
  */
 export async function pushCallEngagement(callId: string): Promise<
   { pushed: true; noteId: string } | { pushed: false; reason: string }
@@ -173,20 +271,32 @@ export async function pushCallEngagement(callId: string): Promise<
   const call = await prisma.call.findUnique({
     where: { id: callId },
     include: {
-      contact: { select: { id: true, name: true, phoneNumber: true, hubspotContactId: true } },
-      agent: { select: { name: true, userId: true } },
+      contact: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+          hubspotContactId: true,
+          hubspotClientId: true,
+        },
+      },
+      agent: { select: { name: true } },
       campaign: { select: { name: true } },
     },
   })
   if (!call) return { pushed: false, reason: 'call_not_found' }
-  if (!call.agent?.userId) return { pushed: false, reason: 'no_owner' }
+  if (!call.contact.hubspotClientId) {
+    return { pushed: false, reason: 'contact_not_from_hubspot' }
+  }
 
   const integration = await prisma.hubspotIntegration.findUnique({
-    where: { userId: call.agent.userId },
+    where: { clientId: call.contact.hubspotClientId },
   })
-  if (!integration?.isConnected) return { pushed: false, reason: 'not_connected' }
+  if (!integration?.isConnected) {
+    return { pushed: false, reason: 'client_not_connected' }
+  }
 
-  // Resolve the HubSpot contact id: stored on Contact, else search by phone
+  // Resolve HubSpot contact id: stored on Contact, else search by phone
   let hubspotContactId = call.contact.hubspotContactId ?? null
   if (!hubspotContactId && call.contact.phoneNumber) {
     try {
@@ -270,12 +380,9 @@ function renderNoteBody(input: {
     lines.push(`<p><strong>Summary</strong></p><p>${escapeHtml(input.summary)}</p>`)
   }
   if (input.transcript) {
-    const trimmed = input.transcript.length > 4000
-      ? input.transcript.slice(0, 4000) + '\n…[truncated]'
-      : input.transcript
-    lines.push(
-      `<p><strong>Transcript</strong></p><pre>${escapeHtml(trimmed)}</pre>`,
-    )
+    const trimmed =
+      input.transcript.length > 4000 ? input.transcript.slice(0, 4000) + '\n…[truncated]' : input.transcript
+    lines.push(`<p><strong>Transcript</strong></p><pre>${escapeHtml(trimmed)}</pre>`)
   }
   return lines.join('')
 }

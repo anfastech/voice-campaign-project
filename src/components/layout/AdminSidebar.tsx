@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   Bot, Zap, BookOpen, BarChart3, Settings,
-  Users, UsersRound, Palette, Menu, Radio,
+  Users, UsersRound, Palette, Menu, Radio, Plug,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
@@ -22,6 +22,7 @@ const agentItems = [
 const adminItems = [
   { href: '/clients', label: 'Clients', icon: UsersRound },
   { href: '/contacts', label: 'Contacts', icon: Users },
+  { href: '/integrations/hubspot', label: 'HubSpot', icon: Plug },
   { href: '/branding', label: 'Branding', icon: Palette },
   { href: '/menu', label: 'Custom Menu', icon: Menu },
   { href: '/settings', label: 'Settings', icon: Settings },

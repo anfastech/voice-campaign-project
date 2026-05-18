@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { startNextBatch } from './campaign-service'
 import { generateCallSummary } from './summary-service'
 import { executeWorkflows, callStatusToEvent } from './workflow-engine'
+import { pushCallEngagement } from './hubspot-service'
 
 // ---------------------------------------------------------------------------
 // Shared helper: apply a call outcome to Call + CampaignContact + Campaign stats
@@ -170,6 +171,13 @@ export async function processCallEvent(event: {
       // Fire workflow engine
       await fireCallWorkflows(call, callStatus, { duration, cost, transcript })
 
+      // Push outcome to HubSpot (best-effort, no-op if not connected or no match)
+      if (callStatus === 'COMPLETED' || callStatus === 'FAILED' || callStatus === 'NO_ANSWER') {
+        pushCallEngagement(call.id).catch((err) =>
+          console.error('HubSpot push failed for call', call.id, err)
+        )
+      }
+
       if (call.campaignId) {
         await checkAndFireCampaignWorkflow(call.campaignId)
       }
@@ -195,6 +203,10 @@ export async function processCallEvent(event: {
 
       // Fire workflow engine
       await fireCallWorkflows(call, callStatus, {})
+
+      pushCallEngagement(call.id).catch((err) =>
+        console.error('HubSpot push failed for call', call.id, err)
+      )
 
       if (call.campaignId) {
         await checkAndFireCampaignWorkflow(call.campaignId)

@@ -2,6 +2,62 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-05-18] HubSpot Single-Tenant via Env Var
+
+### Changed
+- HubSpot integration is now **env-driven, single-tenant**. The `HUBSPOT_ACCESS_TOKEN` env var holds one Private App token that is used for every client.
+- Per-client UI no longer prompts for a token. The Connect button just registers the client against the shared portal.
+- `pushCallEngagement` and `importContacts` now read the token from `process.env.HUBSPOT_ACCESS_TOKEN` instead of `HubspotIntegration.accessToken`. The DB column is kept (set to the literal `env-managed`) so existing schema/migrations stay valid.
+
+### Added
+- `getHubspotAccessToken()` and `isHubspotConfigured()` helpers in `hubspot-service.ts`
+- `pushCallEngagement` short-circuits with `hubspot_not_configured` when the env var is missing
+- Test coverage for env-only mode (34 tests pass)
+
+### Removed
+- Token input field and show/hide eye toggle on the admin HubSpot page
+- `accessToken` body requirement on `PUT /api/clients/:id/hubspot`
+
+## [2026-05-18] HubSpot Tests + Per-Client + Admin Console
+
+### Added
+- First test suite in the repo (`src/lib/integrations/hubspot.test.ts`, `src/lib/services/hubspot-service.test.ts`) — 33 tests covering the HubSpot REST client and service routing logic
+- Coverage: `hubspot.ts` REST client 97% lines, `hubspot-service.ts` push/render helpers fully covered (CRUD functions untested for now — thin Prisma wrappers)
+
+### Changed
+
+### Changed (breaking, no data loss — table was empty)
+- HubSpot integration is now **per-client**, not per-admin. Each `Client` can connect their own HubSpot portal. Admin manages every client's connection from one page.
+- `HubspotIntegration.userId` → `clientId` (unique, FK to `Client`)
+- `pushCallEngagement` now routes to the correct client's HubSpot based on `Contact.hubspotClientId`
+
+### Added
+- `Contact.hubspotClientId` column + index — tags each imported contact with the client whose HubSpot it came from
+- Admin overview API `GET /api/admin/hubspot` — returns every client (owned by the admin) with HubSpot status, portalId, last-sync timestamp, imported-contact count, plus summary tiles
+- Per-client API routes (admin-only): `GET/PUT/DELETE /api/clients/[id]/hubspot` and `POST /api/clients/[id]/hubspot/import`
+- Admin page at `/integrations/hubspot` — single console listing every client with expandable rows for connect / import / disconnect; summary tiles for total clients, connected count, and total imported contacts
+- Sidebar entry "HubSpot" under admin items, linking to the new page
+- Imported contacts now grouped per client (`HubSpot · <client name>`) instead of a single shared group
+
+### Removed
+- `/api/integrations/hubspot` and `/api/integrations/hubspot/import` (replaced by per-client routes)
+- HubSpot card on `/settings` (moved to its own page)
+- `src/components/integrations/HubspotCard.tsx` (functionality folded into the new admin page)
+
+### Migration
+- `prisma/migrations/20260518120000_hubspot_per_client` — drops `HubspotIntegration.userId`, adds `clientId` (unique + FK), adds `Contact.hubspotClientId` column + index
+
+## [2026-05-17] HubSpot Integration (superseded by 2026-05-18)
+
+### Added
+- Initial HubSpot integration at the admin user level (later refactored to per-client)
+- HubSpot REST client `src/lib/integrations/hubspot.ts`: token verification, paginated contact iteration, phone search, Note engagement creation (Note → Contact association type 202)
+- Service layer `src/lib/services/hubspot-service.ts` with `connect`, `disconnect`, `getIntegration`, `importContacts`, `pushCallEngagement`
+- Best-effort push to HubSpot on every COMPLETED/FAILED/NO_ANSWER call: Note containing call status, agent, campaign, duration, cost, summary, and (truncated) transcript
+
+### Migration
+- `prisma/migrations/20260517120000_add_hubspot_integration` — adds `HubspotIntegration` table and `Contact.hubspotContactId` column + index
+
 ## [2026-04-13] Waveform Audio Player, Per-Message Playback, Recording Fixes
 
 ### Added

@@ -22,18 +22,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   return NextResponse.json(integration ?? { isConnected: false, clientId: id })
 }
 
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function PUT(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireAdmin()
   if (user instanceof NextResponse) return user
   const { id } = await params
 
-  const body = (await req.json().catch(() => null)) as { accessToken?: string } | null
-  if (!body?.accessToken) {
-    return NextResponse.json({ error: 'accessToken is required' }, { status: 400 })
-  }
-
   try {
-    const integration = await connect(user.id, id, body.accessToken)
+    const integration = await connect(user.id, id)
     return NextResponse.json(integration)
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to connect'

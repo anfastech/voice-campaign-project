@@ -8,9 +8,19 @@ import {
   type HubspotContact,
 } from '@/lib/integrations/hubspot'
 
-// ---------------------------------------------------------------------------
-// Authorization helper — admin owns clients; verify before mutating.
-// ---------------------------------------------------------------------------
+const ENV_TOKEN_PLACEHOLDER = 'env-managed'
+
+export function getHubspotAccessToken(): string {
+  const token = process.env.HUBSPOT_ACCESS_TOKEN?.trim()
+  if (!token) {
+    throw new Error('HUBSPOT_ACCESS_TOKEN is not configured')
+  }
+  return token
+}
+
+export function isHubspotConfigured(): boolean {
+  return Boolean(process.env.HUBSPOT_ACCESS_TOKEN?.trim())
+}
 
 async function assertAdminOwnsClient(adminUserId: string, clientId: string) {
   const client = await prisma.client.findFirst({
@@ -19,10 +29,6 @@ async function assertAdminOwnsClient(adminUserId: string, clientId: string) {
   })
   if (!client) throw new Error('Client not found')
 }
-
-// ---------------------------------------------------------------------------
-// Connection management (per client)
-// ---------------------------------------------------------------------------
 
 export interface HubspotStatus {
   id: string
@@ -44,28 +50,27 @@ export async function getIntegration(clientId: string): Promise<HubspotStatus | 
   return {
     id: integration.id,
     clientId: integration.clientId,
-    isConnected: integration.isConnected,
+    isConnected: integration.isConnected && isHubspotConfigured(),
     portalId: integration.portalId,
     hubDomain: integration.hubDomain,
     scopes: integration.scopes,
     connectedAt: integration.connectedAt,
     lastSyncedAt: integration.lastSyncedAt,
-    tokenMasked: maskToken(integration.accessToken),
+    tokenMasked: maskToken(isHubspotConfigured() ? getHubspotAccessToken() : ''),
   }
 }
 
-export async function connect(adminUserId: string, clientId: string, accessToken: string) {
+export async function connect(adminUserId: string, clientId: string) {
   await assertAdminOwnsClient(adminUserId, clientId)
 
-  const token = accessToken.trim()
-  if (!token) throw new Error('Access token is required')
+  const token = getHubspotAccessToken()
 
   let info
   try {
     info = await getTokenInfo(token)
   } catch (err) {
     if (err instanceof HubspotApiError) {
-      throw new Error(`Invalid HubSpot token: ${err.message}`)
+      throw new Error(`Invalid HUBSPOT_ACCESS_TOKEN: ${err.message}`)
     }
     throw err
   }
@@ -74,14 +79,14 @@ export async function connect(adminUserId: string, clientId: string, accessToken
     where: { clientId },
     create: {
       clientId,
-      accessToken: token,
+      accessToken: ENV_TOKEN_PLACEHOLDER,
       portalId: String(info.hubId),
       hubDomain: info.hubDomain,
       scopes: info.scopes ?? [],
       isConnected: true,
     },
     update: {
-      accessToken: token,
+      accessToken: ENV_TOKEN_PLACEHOLDER,
       portalId: String(info.hubId),
       hubDomain: info.hubDomain,
       scopes: info.scopes ?? [],
@@ -98,10 +103,6 @@ export async function disconnect(adminUserId: string, clientId: string) {
   await prisma.hubspotIntegration.deleteMany({ where: { clientId } })
 }
 
-/**
- * List every client owned by the admin with its HubSpot status (+contact count).
- * Powers the single admin page that shows all clients in one view.
- */
 export async function listClientsWithStatus(adminUserId: string) {
   const clients = await prisma.client.findMany({
     where: { userId: adminUserId },
@@ -118,7 +119,6 @@ export async function listClientsWithStatus(adminUserId: string) {
           hubDomain: true,
           lastSyncedAt: true,
           connectedAt: true,
-          accessToken: true,
           scopes: true,
         },
       },
@@ -126,7 +126,6 @@ export async function listClientsWithStatus(adminUserId: string) {
     orderBy: { name: 'asc' },
   })
 
-  // Contact counts per client in one round-trip
   const counts = await prisma.contact.groupBy({
     by: ['hubspotClientId'],
     where: { hubspotClientId: { in: clients.map((c) => c.id) } },
@@ -137,6 +136,9 @@ export async function listClientsWithStatus(adminUserId: string) {
     if (row.hubspotClientId) countByClient.set(row.hubspotClientId, row._count._all)
   }
 
+  const envConfigured = isHubspotConfigured()
+  const maskedEnvToken = envConfigured ? maskToken(getHubspotAccessToken()) : ''
+
   return clients.map((c) => ({
     id: c.id,
     name: c.name,
@@ -145,22 +147,18 @@ export async function listClientsWithStatus(adminUserId: string) {
     isActive: c.isActive,
     hubspot: c.hubspotIntegration
       ? {
-          isConnected: c.hubspotIntegration.isConnected,
+          isConnected: c.hubspotIntegration.isConnected && envConfigured,
           portalId: c.hubspotIntegration.portalId,
           hubDomain: c.hubspotIntegration.hubDomain,
           lastSyncedAt: c.hubspotIntegration.lastSyncedAt,
           connectedAt: c.hubspotIntegration.connectedAt,
           scopes: c.hubspotIntegration.scopes,
-          tokenMasked: maskToken(c.hubspotIntegration.accessToken),
+          tokenMasked: maskedEnvToken,
         }
       : null,
     contactCount: countByClient.get(c.id) ?? 0,
   }))
 }
-
-// ---------------------------------------------------------------------------
-// Contact import (per client)
-// ---------------------------------------------------------------------------
 
 export async function importContacts(
   adminUserId: string,
@@ -175,6 +173,7 @@ export async function importContacts(
   if (!integration?.isConnected) {
     throw new Error('HubSpot is not connected for this client')
   }
+  const token = getHubspotAccessToken()
 
   const client = await prisma.client.findUnique({
     where: { id: clientId },
@@ -187,7 +186,7 @@ export async function importContacts(
   let total = 0
   const importedIds: string[] = []
 
-  for await (const c of iterateContacts(integration.accessToken, opts)) {
+  for await (const c of iterateContacts(token, opts)) {
     total += 1
     const phone = pickPhone(c)
     if (!phone) {
@@ -229,7 +228,6 @@ export async function importContacts(
     importedIds.push(result.id)
   }
 
-  // Per-client group so the admin can target this client's HubSpot contacts in campaigns
   let groupId: string | undefined
   if (importedIds.length > 0) {
     const groupName = client?.name ? `HubSpot · ${client.name}` : `HubSpot · ${clientId}`
@@ -257,17 +255,13 @@ export async function importContacts(
   return { imported, updated, skipped, total, groupId }
 }
 
-// ---------------------------------------------------------------------------
-// Push call outcome back to the right client's HubSpot.
-// ---------------------------------------------------------------------------
-
-/**
- * Best-effort push. Resolves to `{ pushed: false, reason }` instead of throwing
- * for expected misses (contact not from any client's HubSpot, not connected, etc.).
- */
 export async function pushCallEngagement(callId: string): Promise<
   { pushed: true; noteId: string } | { pushed: false; reason: string }
 > {
+  if (!isHubspotConfigured()) {
+    return { pushed: false, reason: 'hubspot_not_configured' }
+  }
+
   const call = await prisma.call.findUnique({
     where: { id: callId },
     include: {
@@ -295,12 +289,12 @@ export async function pushCallEngagement(callId: string): Promise<
   if (!integration?.isConnected) {
     return { pushed: false, reason: 'client_not_connected' }
   }
+  const token = getHubspotAccessToken()
 
-  // Resolve HubSpot contact id: stored on Contact, else search by phone
   let hubspotContactId = call.contact.hubspotContactId ?? null
   if (!hubspotContactId && call.contact.phoneNumber) {
     try {
-      const matches = await searchContactByPhone(integration.accessToken, call.contact.phoneNumber)
+      const matches = await searchContactByPhone(token, call.contact.phoneNumber)
       hubspotContactId = matches[0]?.id ?? null
       if (hubspotContactId) {
         await prisma.contact.update({
@@ -326,7 +320,7 @@ export async function pushCallEngagement(callId: string): Promise<
   })
 
   try {
-    const note = await createNoteForContacts(integration.accessToken, {
+    const note = await createNoteForContacts(token, {
       contactIds: [hubspotContactId],
       body,
       timestamp: call.endedAt ?? call.startedAt,
@@ -341,10 +335,6 @@ export async function pushCallEngagement(callId: string): Promise<
   }
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
 function pickPhone(c: HubspotContact): string | null {
   const raw = c.properties.phone || c.properties.mobilephone
   if (!raw) return null
@@ -352,6 +342,7 @@ function pickPhone(c: HubspotContact): string | null {
 }
 
 export function maskToken(token: string): string {
+  if (!token) return ''
   if (token.length <= 6) return '•'.repeat(token.length)
   return `${token.slice(0, 4)}${'•'.repeat(Math.max(0, token.length - 8))}${token.slice(-4)}`
 }

@@ -41,7 +41,10 @@ const mockedPrisma = prisma as unknown as {
   hubspotIntegration: { findUnique: ReturnType<typeof vi.fn> }
 }
 
+const ENV_TOKEN = 'pat-na2-env-test-token'
+
 beforeEach(() => {
+  process.env.HUBSPOT_ACCESS_TOKEN = ENV_TOKEN
   vi.mocked(searchContactByPhone).mockReset()
   vi.mocked(createNoteForContacts).mockReset()
   mockedPrisma.call.findUnique.mockReset()
@@ -244,7 +247,7 @@ describe('pushCallEngagement', () => {
   it('creates a note using the stored hubspotContactId (happy path)', async () => {
     mockedPrisma.call.findUnique.mockResolvedValue(makeCall())
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValue({
-      accessToken: 'tok-A',
+      accessToken: ENV_TOKEN,
       isConnected: true,
     })
     vi.mocked(createNoteForContacts).mockResolvedValue({ id: 'note-99' })
@@ -253,7 +256,7 @@ describe('pushCallEngagement', () => {
 
     expect(result).toEqual({ pushed: true, noteId: 'note-99' })
     expect(searchContactByPhone).not.toHaveBeenCalled()
-    expect(createNoteForContacts).toHaveBeenCalledWith('tok-A', expect.objectContaining({
+    expect(createNoteForContacts).toHaveBeenCalledWith(ENV_TOKEN, expect.objectContaining({
       contactIds: ['hs-123'],
       body: expect.stringContaining('Voice AI call — COMPLETED'),
       timestamp: new Date('2026-05-18T10:01:00Z'),
@@ -273,7 +276,7 @@ describe('pushCallEngagement', () => {
       }),
     )
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValue({
-      accessToken: 'tok-A',
+      accessToken: ENV_TOKEN,
       isConnected: true,
     })
     vi.mocked(searchContactByPhone).mockResolvedValue([
@@ -284,13 +287,13 @@ describe('pushCallEngagement', () => {
     const result = await pushCallEngagement('call-1')
 
     expect(result).toEqual({ pushed: true, noteId: 'note-1' })
-    expect(searchContactByPhone).toHaveBeenCalledWith('tok-A', '+15550001')
+    expect(searchContactByPhone).toHaveBeenCalledWith(ENV_TOKEN, '+15550001')
     expect(mockedPrisma.contact.update).toHaveBeenCalledWith({
       where: { id: 'contact-1' },
       data: { hubspotContactId: 'hs-from-search' },
     })
     expect(createNoteForContacts).toHaveBeenCalledWith(
-      'tok-A',
+      ENV_TOKEN,
       expect.objectContaining({ contactIds: ['hs-from-search'] }),
     )
   })
@@ -308,7 +311,7 @@ describe('pushCallEngagement', () => {
       }),
     )
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValue({
-      accessToken: 'tok-A',
+      accessToken: ENV_TOKEN,
       isConnected: true,
     })
     vi.mocked(searchContactByPhone).mockResolvedValue([])
@@ -333,7 +336,7 @@ describe('pushCallEngagement', () => {
       }),
     )
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValue({
-      accessToken: 'tok-A',
+      accessToken: ENV_TOKEN,
       isConnected: true,
     })
     vi.mocked(searchContactByPhone).mockRejectedValue(new Error('HubSpot 500'))
@@ -348,7 +351,7 @@ describe('pushCallEngagement', () => {
   it('returns failure reason when note creation throws', async () => {
     mockedPrisma.call.findUnique.mockResolvedValue(makeCall())
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValue({
-      accessToken: 'tok-A',
+      accessToken: ENV_TOKEN,
       isConnected: true,
     })
     vi.mocked(createNoteForContacts).mockRejectedValue(new Error('Rate limited'))
@@ -360,7 +363,7 @@ describe('pushCallEngagement', () => {
     errSpy.mockRestore()
   })
 
-  it('routes to the correct portal when two clients have different connections', async () => {
+  it('uses the env token for every client (single-tenant mode)', async () => {
     // Client A
     mockedPrisma.call.findUnique.mockResolvedValueOnce(
       makeCall({
@@ -371,13 +374,13 @@ describe('pushCallEngagement', () => {
       }),
     )
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValueOnce({
-      accessToken: 'token-A', isConnected: true,
+      accessToken: 'env-managed', isConnected: true,
     })
     vi.mocked(createNoteForContacts).mockResolvedValueOnce({ id: 'note-A' })
 
     await pushCallEngagement('call-A')
 
-    expect(createNoteForContacts).toHaveBeenLastCalledWith('token-A', expect.anything())
+    expect(createNoteForContacts).toHaveBeenLastCalledWith(ENV_TOKEN, expect.anything())
 
     // Client B
     mockedPrisma.call.findUnique.mockResolvedValueOnce(
@@ -389,7 +392,7 @@ describe('pushCallEngagement', () => {
       }),
     )
     mockedPrisma.hubspotIntegration.findUnique.mockResolvedValueOnce({
-      accessToken: 'token-B', isConnected: true,
+      accessToken: 'env-managed', isConnected: true,
     })
     vi.mocked(createNoteForContacts).mockResolvedValueOnce({ id: 'note-B' })
 
@@ -398,6 +401,12 @@ describe('pushCallEngagement', () => {
     expect(mockedPrisma.hubspotIntegration.findUnique).toHaveBeenLastCalledWith({
       where: { clientId: 'client-B' },
     })
-    expect(createNoteForContacts).toHaveBeenLastCalledWith('token-B', expect.anything())
+    expect(createNoteForContacts).toHaveBeenLastCalledWith(ENV_TOKEN, expect.anything())
+  })
+
+  it('skips when HUBSPOT_ACCESS_TOKEN env is not set', async () => {
+    delete process.env.HUBSPOT_ACCESS_TOKEN
+    const result = await pushCallEngagement('call-1')
+    expect(result).toEqual({ pushed: false, reason: 'hubspot_not_configured' })
   })
 })

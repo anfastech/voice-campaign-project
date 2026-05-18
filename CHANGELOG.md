@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-05-18] HubSpot Single-Tenant via Env Var
+
+### Changed
+- HubSpot integration is now **env-driven, single-tenant**. The `HUBSPOT_ACCESS_TOKEN` env var holds one Private App token that is used for every client.
+- Per-client UI no longer prompts for a token. The Connect button just registers the client against the shared portal.
+- `pushCallEngagement` and `importContacts` now read the token from `process.env.HUBSPOT_ACCESS_TOKEN` instead of `HubspotIntegration.accessToken`. The DB column is kept (set to the literal `env-managed`) so existing schema/migrations stay valid.
+
+### Added
+- `getHubspotAccessToken()` and `isHubspotConfigured()` helpers in `hubspot-service.ts`
+- `pushCallEngagement` short-circuits with `hubspot_not_configured` when the env var is missing
+- Test coverage for env-only mode (34 tests pass)
+
+### Removed
+- Token input field and show/hide eye toggle on the admin HubSpot page
+- `accessToken` body requirement on `PUT /api/clients/:id/hubspot`
+
 ## [2026-05-18] HubSpot Tests + Per-Client + Admin Console
 
 ### Added

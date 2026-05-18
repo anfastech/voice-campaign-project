@@ -4,10 +4,9 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CheckCircle2, XCircle, Loader2, Save, Trash2, DownloadCloud,
-  Eye, EyeOff, ExternalLink, Plug, Users, RefreshCw,
+  ExternalLink, Plug, Users, RefreshCw,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -48,8 +47,6 @@ interface ImportResult {
 export default function HubspotAdminPage() {
   const queryClient = useQueryClient()
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const [tokens, setTokens] = useState<Record<string, string>>({})
-  const [showTokens, setShowTokens] = useState<Record<string, boolean>>({})
   const [importResults, setImportResults] = useState<Record<string, ImportResult>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -67,22 +64,20 @@ export default function HubspotAdminPage() {
     })
 
   const connect = useMutation({
-    mutationFn: async ({ clientId, accessToken }: { clientId: string; accessToken: string }) => {
+    mutationFn: async (clientId: string) => {
       const res = await fetch(`/api/clients/${clientId}/hubspot`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken }),
       })
       const body = await res.json()
       if (!res.ok) throw new Error(body.error || 'Failed to connect')
       return body
     },
-    onSuccess: (_data, { clientId }) => {
-      setTokens((prev) => ({ ...prev, [clientId]: '' }))
+    onSuccess: (_data, clientId) => {
       setError(clientId, null)
       queryClient.invalidateQueries({ queryKey: ['hubspot-admin'] })
     },
-    onError: (err, { clientId }) => setError(clientId, (err as Error).message),
+    onError: (err, clientId) => setError(clientId, (err as Error).message),
   })
 
   const disconnect = useMutation({
@@ -135,7 +130,7 @@ export default function HubspotAdminPage() {
           <h2 className="text-xl font-bold text-foreground">HubSpot</h2>
         </div>
         <p className="text-sm text-muted-foreground mt-1">
-          Connect each client&apos;s HubSpot portal to import their contacts and automatically log every call back as a note on the matching contact.
+          One HubSpot portal (configured via the <code>HUBSPOT_ACCESS_TOKEN</code> env var) is shared across all clients. Click <strong>Connect</strong> on any client to enable contact import and automatic call-note logging for them.
         </p>
       </div>
 
@@ -192,8 +187,6 @@ export default function HubspotAdminPage() {
           {clients.map((c) => {
             const connected = c.hubspot?.isConnected ?? false
             const expanded = expandedId === c.id
-            const token = tokens[c.id] ?? ''
-            const showToken = !!showTokens[c.id]
             const importResult = importResults[c.id]
             const errMsg = errors[c.id]
 
@@ -330,32 +323,9 @@ export default function HubspotAdminPage() {
                         </>
                       ) : (
                         <>
-                          <div className="space-y-2">
-                            <Label htmlFor={`token-${c.id}`}>Private App access token</Label>
-                            <div className="relative">
-                              <Input
-                                id={`token-${c.id}`}
-                                type={showToken ? 'text' : 'password'}
-                                value={token}
-                                onChange={(e) => setTokens((prev) => ({ ...prev, [c.id]: e.target.value }))}
-                                placeholder="pat-na1-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                                className="font-mono text-sm pr-10"
-                              />
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="absolute right-1 top-1 h-7 w-7"
-                                onClick={() => setShowTokens((prev) => ({ ...prev, [c.id]: !prev[c.id] }))}
-                              >
-                                {showToken ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                              </Button>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              Required scopes: <code>crm.objects.contacts.read</code>,{' '}
-                              <code>crm.objects.contacts.write</code>. Generate in HubSpot:
-                              Settings → Integrations → Private Apps.
-                            </p>
-                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Connecting will link this client to the shared HubSpot portal configured via the <code>HUBSPOT_ACCESS_TOKEN</code> env var. No token entry needed.
+                          </p>
 
                           {errMsg && (
                             <div className="text-xs p-3 rounded-lg bg-destructive/10 text-destructive">
@@ -367,8 +337,8 @@ export default function HubspotAdminPage() {
                             <Button
                               variant="secondary"
                               size="sm"
-                              onClick={() => connect.mutate({ clientId: c.id, accessToken: token.trim() })}
-                              disabled={!token.trim() || connect.isPending}
+                              onClick={() => connect.mutate(c.id)}
+                              disabled={connect.isPending}
                             >
                               {connect.isPending ? (
                                 <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" />

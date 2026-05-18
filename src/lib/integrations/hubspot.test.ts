@@ -35,17 +35,17 @@ describe('HubSpot REST client', () => {
   describe('getTokenInfo', () => {
     it('returns parsed token info on 200', async () => {
       fetchMock.mockResolvedValueOnce(
-        ok({ hubId: 12345, hubDomain: 'acme.hubspot.com', scopes: ['crm.objects.contacts.read'] }),
+        ok({ portalId: 12345, uiDomain: 'app.hubspot.com', accountType: 'STANDARD' }),
       )
 
       const info = await getTokenInfo('pat-test')
 
       expect(info.hubId).toBe(12345)
-      expect(info.hubDomain).toBe('acme.hubspot.com')
-      expect(info.scopes).toEqual(['crm.objects.contacts.read'])
+      expect(info.hubDomain).toBe('app.hubspot.com')
+      expect(info.scopes).toEqual([])
 
       const [url, init] = fetchMock.mock.calls[0]
-      expect(url).toBe('https://api.hubapi.com/oauth/v1/access-tokens/pat-test')
+      expect(url).toBe('https://api.hubapi.com/account-info/v3/details')
       expect((init as RequestInit).headers).toMatchObject({
         Authorization: 'Bearer pat-test',
       })

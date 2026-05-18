@@ -61,14 +61,33 @@ async function request<T>(
 }
 
 /**
- * Verify an access token by hitting the token-info endpoint.
- * Works for both Private App tokens and OAuth tokens.
+ * Verify an access token and return portal info.
+ *
+ * Uses `/account-info/v3/details` which works for both Private App tokens
+ * (`pat-*`) and OAuth tokens. The older `/oauth/v1/access-tokens/{token}`
+ * endpoint rejects Private App tokens with "The access token must have the
+ * correct format".
+ *
+ * Note: `/account-info/v3/details` does not return scopes. Scopes are
+ * configured on the private app in HubSpot's UI; if they're missing, the
+ * actual contact/note API calls will return 403 at use time.
  */
 export async function getTokenInfo(accessToken: string): Promise<HubspotTokenInfo> {
-  return request<HubspotTokenInfo>(
-    accessToken,
-    `/oauth/v1/access-tokens/${encodeURIComponent(accessToken)}`,
-  )
+  const data = await request<{
+    portalId: number
+    accountType?: string
+    timeZone?: string
+    companyCurrency?: string
+    additionalCurrencies?: string[]
+    uiDomain?: string
+    dataHostingLocation?: string
+  }>(accessToken, `/account-info/v3/details`)
+
+  return {
+    hubId: data.portalId,
+    hubDomain: data.uiDomain ?? '',
+    scopes: [],
+  }
 }
 
 /**
